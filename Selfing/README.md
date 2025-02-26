@@ -1,6 +1,6 @@
 # Selfing Rate (in Time) with eSMC2 and from heterozygosity calculation
 
-This repository provides scripts and example data for calculating and visualizing selfing rates in time with eSMC2 and from heterozygosity data generated using `vcftools`. The selfing rate is computed using the formula from **Nordborg (1999)**, and a boxplot is generated to compare selfing rates across different populations and chromosomes.
+This repository provides scripts and example data for calculating and visualizing selfing rates in time with eSMC2 and from heterozygosity data generated using `vcftools`. The selfing rate is computed using the formula from **Nordborg (1999)**, and a boxplot is generated to compare selfing rates across different populations and chromosomes. Additionally, a tutorial on how to use teSMC to infer transition to selfing events and can be found in `transition_to_selfing_tutorial.pdf`.
 
 ## Introduction
 
