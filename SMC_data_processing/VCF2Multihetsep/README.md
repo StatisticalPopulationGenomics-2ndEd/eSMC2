@@ -2,7 +2,7 @@
 
 ## What is the mask file?
 
-The mask file used in creating the Multihetsep file (SMC input) should be . In most bioinformatics workflows a mask file is a file containing the coordinates of genomic positions we wish to _exclude_ from analysis. Commonly this is a BED file but could also be a VCF itself or some other format. What's important is that it acts as a "mask" to cover parts of the genome which could confound our analysis. 
+The mask file used in creating the Multihetsep file (SMC input) should include all sites that are accurately genotyped in all sequenced samples in a population. In most bioinformatics workflows a mask file is a file containing the coordinates of genomic positions we wish to _exclude_ from analysis. Commonly this is a BED file but could also be a VCF itself or some other format. What's important is that it acts as a "mask" to cover parts of the genome which could confound our analysis. 
 
 For generating the Multihetsep file, it is actually the exact opposite. The mask file here only _includes_ positions of the genome that are reliable. So the mask file is excluding all positions not contained within it. As such we will construct the workflow with this in mind.
 
