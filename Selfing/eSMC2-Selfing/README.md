@@ -1,6 +1,6 @@
 # eSMC2: Constant‑Selfing Demographic Inference
 
-This tutorial shows how to infer **effective population size (N<sub>e</sub>(t))** *and* a **single, genome‑wide self‑fertilisation rate (σ)** from whole‑genome data with **eSMC2** (Sellinger _etal._ 2020).  
+This tutorial shows how to infer **effective population size (N<sub>e</sub>(t))** *and* a **single, genome‑wide self‑fertilisation rate (σ)** from whole‑genome data with **eSMC2** (Sellinger _et al._ 2020).  
 A minimal data set from the CEU population is included so the script runs in seconds on a laptop.
 
 > **Quick start**
