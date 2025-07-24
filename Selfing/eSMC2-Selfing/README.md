@@ -14,7 +14,8 @@ A minimal data set from the CEU population is included so the script runs in sec
 
 | R package | install  |
 |-----------|----------|
-| **eSMC2** | `remotes::install_github("ThibautS/eSMC2")` |
+| **devtools** | `install.packages("devtools` |
+| **eSMC2** | `devtools::install_local(~Downloads/eSMC2_5.1.3.tar.gz)` |
 | **data.table** | `install.packages("data.table")` |
 | **ggplot2** | `install.packages("ggplot2")` |
 
