@@ -1,31 +1,21 @@
-# eSMC2: Constant‑Selfing Demographic Inference
+# Constant‑Selfing Demography with **eSMC2**
+_CEU toy data (chromosome 1)_
 
-This tutorial shows how to infer **effective population size (N<sub>e</sub>(t))** *and* a **single, genome‑wide self‑fertilisation rate (σ)** from whole‑genome data with **eSMC2** (Sellinger _et al._ 2020).  
-A minimal data set of *Arabidopsis thaliana* from the CEU population is included so the script runs in seconds on a laptop.
+This directory ships a **self‑contained tutorial** that shows how to infer
 
-> **Quick start**
-> ```
-> Rscript run_eSMC2_selfing.R
-> ```
+* a genome‑wide self‑fertilisation rate (σ) and  
+* a time‑resolved effective population size trajectory *N*<sub>e</sub>(t)
 
----
-
-## 1  Dependencies
-
-| R package | install  |
-|-----------|----------|
-| **devtools** | `install.packages("devtools)` |
-| **eSMC2** | `devtools::install_local(~Downloads/eSMC2_5.1.3.tar.gz)` |
-| **data.table** | `install.packages("data.table")` |
-| **ggplot2** | `install.packages("ggplot2")` |
-
-Tested with R 4.4.0 on macOS 14 and Ubuntu 24.04.
+from whole‑genome sequence data with **eSMC2**  
+(Sellinger et al. 2020, *PLOS Genetics*).
 
 ---
 
-## 2  Input format
+## Files included
 
-`CEU_regions.mhs` is a **multi‑het‑sep** file (one line per haplotype, one column per genomic block).  
-If you have phased VCFs, convert them with  
-```bash
-python smcTools/vcf2smc.py …
+| file | format | purpose |
+|------|--------|---------|
+| `eSMC2_selfing_tutorial.html` | Web page | click‑through tutorial with code blocks |
+| `eSMC2_selfing_tutorial.pdf`  | PDF | printer‑friendly version |
+| `CEU_regions.mhs` | plain text | multi‑het‑sep input (20 haplotypes, chr 1) |
+| `eSMC2_CEU_chr1_results.RData` | binary | pre‑computed eSMC2 fit (saves 5–10 min run‑time) |

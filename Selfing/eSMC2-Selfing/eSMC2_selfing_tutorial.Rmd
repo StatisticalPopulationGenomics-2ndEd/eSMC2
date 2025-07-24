@@ -1,0 +1,143 @@
+---
+title: "Constant‑Selfing Demography with eSMC2"
+author: "Popgen lab ‒ TUM"
+date: "`r Sys.Date()`"
+output:
+  pdf_document:
+    toc: true
+    number_sections: true
+    latex_engine: xelatex
+  html_document:
+    toc: true
+    toc_depth: 3
+    toc_float: true
+header-includes:
+  - \usepackage{newunicodechar}
+  - \newunicodechar{σ}{\ensuremath{\sigma}}
+  - \newunicodechar{β}{\ensuremath{\beta}}
+  - \newunicodechar{–}{--}   % en‑dash  (U+2013)
+  - \newunicodechar{‑}{-}    % non‑breaking hyphen (U+2011)
+  - \newunicodechar{ }{ }    % no‑break space      (U+00A0)
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE,
+                      message = FALSE,
+                      warning = FALSE,
+                      fig.align = "center")
+library(eSMC2)
+```
+
+# Introduction
+This walk‑through shows how to infer
+- the genome‑wide self‑fertilisation rate (\(\sigma\)) and
+- a stepwise effective population size trajectory \(N_{e}(t)\)
+from phased whole‑genome data with eSMC2 (Sellinger et al. 2020).
+A tiny CEU data set is bundled so the run finishes in < 1 min on a laptop.
+
+# Input & parameters
+```{r}
+##############################
+# Parameters to tweak
+##############################
+population <- "CEU"            # label used in output files
+M          <- 20               # number of haplotypes to load
+mu         <- 6.95e-9          # mutation rate per bp per generation
+r          <- 3.6e-8           # recombination rate per bp per generation
+nStates    <- 40               # hidden states in HMM
+##############################
+```
+
+
+```{r paths-and-data, echo = TRUE, message = TRUE}
+# ----------- file locations (hidden from output) -----------------
+data_dir   <- "./"                     # <‑‑ relative folder inside repo
+file_mhs   <- file.path(data_dir, "CEU_regions.mhs")
+file_rdata <- file.path(data_dir, "eSMC2_CEU_chr1_results.RData")
+# -----------------------------------------------------------------
+
+# read the multi‑het‑sep file
+Os <- Get_real_data(path  = dirname(file_mhs),
+                    M     = M,
+                    file  = basename(file_mhs),
+                    delim = "\t")
+Os <- lapply(Os, \(mat) mat[c(1:10, 21, 22), ])  # thin to 10 inds
+```
+
+
+
+# Getting (or loading) the eSMC2 fit
+```{r}
+# eSMC2 fit — code is shown, but no absolute paths inside
+if (file.exists(file_rdata)) {
+  message("Loading pre‑computed eSMC2 fit …")
+  load(file_rdata)
+} else {
+  message("No saved fit found – running eSMC2 …")
+  results <- eSMC2(
+    n    = nStates,
+    rho  = r / mu,
+    Os[[1]],
+    SF   = TRUE,
+    Rho  = FALSE,
+    BoxP = c(3, 3),
+    NC   = 1
+  )
+  save(results, mu, r, file = file_rdata, compress = "xz")
+}
+```
+
+```{r, eval=TRUE}
+sigma_hat <- results$sigma
+cat(sprintf("Genome‑wide selfing rate  σ̂ = %.3f\n", sigma_hat))
+```
+
+# Plotting \(N_{e}(t)\)
+```{r}
+Ne        <- mean(results$mu / mu)               # scale factor
+gen_time  <- results$Tc * Ne                     # generations ago
+Ne_t      <- results$Xi * 0.5 * Ne               # diploid correction
+
+plot(c(1e3, 2e6), c(3, 7), type = "n", log = "x",
+     xlab = "Generations ago",
+     ylab = expression(log[10]~N[e]),
+     main = "CEU – constant sigma eSMC2 fit")
+lines(gen_time, log10(Ne_t), type = "s", col = "#D55E00")
+```
+The stepwise curve reproduces Fig.1 of Sellinger et al. 2020.
+
+# Key arguments
+
+| Argument | Purpose |
+|----------|---------|
+| `n` | hidden‑state count (time grid) |
+| `rho` | prior $\rho/\theta$ ( = $r/\mu$ ) |
+| `O` | segregating‑site matrix (list = multiple scaffolds) |
+| `SF`, `SB`, `Rho` | inference of selfing $\sigma$, germination $\beta$, recombination rate |
+| `BoxP`, `Boxs`, `BoxB`, `Boxr` | search bounds (population size, $\sigma$, $\beta$, $\rho$) |
+| `NC` | number of chromosomes / threads |
+| `LH_opt`, `FAST` | likelihood vs. Baum–Welch optimisation |
+
+**When to use `LH_opt = TRUE`?**  
+If $\rho/\theta > 1$ or the Baum–Welch iterations converge poorly,  
+enabling `LH_opt = TRUE` triggers a direct likelihood‑maximisation step
+afterwards, which often stabilises the final estimates.
+
+---
+
+# Returned values
+
+| Element | Description |
+|---------|-------------|
+| `LH` | final log‑likelihood |
+| `Tc` | coalescent time grid |
+| `Xi` | relative $N_e$ per state |
+| `sigma`, `beta`, `rho` | fitted life‑history parameters ($\sigma$, $\beta$, $\rho$) |
+| `N`, `M`, `q` | estimated HMM parameters |
+
+---
+
+# References
+
+* Sellinger T. & Donnelly P. (2020) Inference of past demography, dormancy and self-fertilization rates from whole genome sequence data – *PLOS Genetics*  
+* Nordborg M. (1997) The Coalescent Process with Selfing – *Genetics*
