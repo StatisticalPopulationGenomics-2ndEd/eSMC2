@@ -12,11 +12,11 @@ A minimal data set from the CEU population is included so the script runs in sec
 
 ## 1  Dependencies
 
-| R package | why | install  |
+| R package | install  |
 |-----------|-----|----------|
-| **eSMC2** | hidden‑Markov implementation | `remotes::install_github("ThibautS/eSMC2")` |
-| **data.table** | fast I/O | `install.packages("data.table")` |
-| **ggplot2** | plotting | `install.packages("ggplot2")` |
+| **eSMC2** | `remotes::install_github("ThibautS/eSMC2")` |
+| **data.table** | `install.packages("data.table")` |
+| **ggplot2** | `install.packages("ggplot2")` |
 
 Tested with R 4.4.0 on macOS 14 and Ubuntu 24.04.
 
