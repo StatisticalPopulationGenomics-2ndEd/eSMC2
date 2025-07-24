@@ -1,8 +1,7 @@
 # teSMC: Detecting the Shift from Outcrossing to Selfing
 
 *This folder contains a worked example (HTML **and** PDF) showing how to use
-**teSMC** to date a transition to self‑fertilisation and to recover the
-accompanying demographic history.*
+**teSMC** to date a transition to self‑fertilisation and to recover the demographic history.*
 
 | file | format | purpose |
 |------|--------|---------|
