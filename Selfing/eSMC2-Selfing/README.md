@@ -1,7 +1,6 @@
 # Constant‑Selfing Demography with **eSMC2**
-_CEU toy data (chromosome 1)_
 
-This directory ships a **self‑contained tutorial** that shows how to infer
+This directory includes a **tutorial** that shows how to infer
 
 * a genome‑wide self‑fertilisation rate (σ) and  
 * a time‑resolved effective population size trajectory *N*<sub>e</sub>(t)
