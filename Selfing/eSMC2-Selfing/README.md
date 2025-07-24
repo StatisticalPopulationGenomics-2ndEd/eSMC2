@@ -13,7 +13,7 @@ A minimal data set from the CEU population is included so the script runs in sec
 ## 1  Dependencies
 
 | R package | install  |
-|-----------|-----|----------|
+|-----------|----------|
 | **eSMC2** | `remotes::install_github("ThibautS/eSMC2")` |
 | **data.table** | `install.packages("data.table")` |
 | **ggplot2** | `install.packages("ggplot2")` |
