@@ -14,5 +14,5 @@ accompanying demographic history.*
 Open `transition_to_selfing_tutorial.html` in your browser and scroll to:
 
 1. **Section 3 – Running _teSMC_** for the exact `teSMC()` call.  
-2. **Section 5 – Plots** for side‑by‑side trajectories of $\\(N_{e}(t)\\$) and σ(t).
+2. **Section 5 – Plots** for side‑by‑side trajectories of $(N_{e}(t)$) and σ(t).
 
