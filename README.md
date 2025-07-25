@@ -72,10 +72,9 @@ and mirrors the MSMC guide.
 
 ## 4 Plotting in eSMC2
 
-`eSMC2()` returns scaled quantities (coalescent units) to remain model‑agnostic.  
-To visualise results on a real‑time axis and in effective population
-size (diploids), you have to **rescale** them with the mutation rate you
-supplied to the model.
+`eSMC2()` works in coalescent units, so the times and population sizes it outputs are still in a “scaled” space.
+To plot the results in actual generations and diploid effective population
+size, you first need to convert them using the mutation rate you supplied into the model.
 
 | symbol | returned by `eSMC2` | meaning | rescaling factor | becomes |
 |--------|--------------------|---------|------------------|---------|
