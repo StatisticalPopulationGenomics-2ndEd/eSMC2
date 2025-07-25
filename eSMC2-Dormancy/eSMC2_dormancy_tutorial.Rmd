@@ -3,13 +3,13 @@ title: "Dormancy Demography with eSMC2"
 author: "Popgen lab – TUM"
 date: "`r Sys.Date()`"
 output:
+  html_document:
+    toc: true
+    toc_float: true
   pdf_document:
     toc: true
     number_sections: true
     latex_engine: xelatex
-  html_document:
-    toc: true
-    toc_float: true
 ---
 
 ```{r setup, include=FALSE}
@@ -149,4 +149,4 @@ afterwards, which often stabilises the final estimates.
 
 # References
 
-* Sellinger T. & Donnelly P. (2020) Inference of past demography, dormancy and self-fertilization rates from whole genome sequence data – *PLOS Genetics*  
+* Sellinger T. et al. (2020) Inference of past demography, dormancy and self-fertilization rates from whole genome sequence data – *PLOS Genetics*  
