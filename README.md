@@ -70,22 +70,7 @@ and mirrors the MSMC guide.
 
 ---
 
-## 4 Regularisation penalty (optional)
-
-Population‑size parameters $\Xi$ can be L1/L2‑penalised:
-
-$$
-\mathrm{LH}_{\text{pen}} = \mathrm{LH}
-- L_1\!\left(10^{|\log_{10} \Xi|}\right)
-- L_2\!\left(10^{|\log_{10} \Xi|^2}\right)
-$$
-
-We **recommend bounding** `BoxP` instead; penalties are mainly for
-testing.
-
----
-
-## 5 Plotting without helper functions
+## 4 Plotting without helper functions
 
 * **Time axis** (generations ago):
 
@@ -103,7 +88,7 @@ These formulas follow MSMC/MSMC2 scaling.
 
 ---
 
-## 6 Warnings & good practice
+## 5 Warnings & good practice
 
 | ⚠︎ Computational cost explodes when … | ⚠︎ Accuracy suffers when … |
 |--------------------------------------|---------------------------|
@@ -118,7 +103,7 @@ Always use the **latest tag** (bug fixes & new features).
 
 ---
 
-## 7 Repository layout
+## 6 Repository layout
 
 ```text
 PopulationGenomicsChapter/
@@ -137,7 +122,7 @@ Each sub‑folder contains its own README plus runnable example.
 
 ---
 
-## 8 Citing this work
+## 7 Citing this work
 
 * Sellinger T. et al. (2020)
   *Inference of past demography, dormancy and self‑fertilization rates from whole genome sequence data.* **PLOS Genetics**.  
