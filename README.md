@@ -8,8 +8,8 @@ Sequentially Markovian Coalescent” chapter (<link to chapter>).
 | topic | tool / section | folder |
 |-------|----------------|--------|
 | **Self‑fertilisation (σ)**<br>  • constant σ<br>  • shift outcrossing → selfing<br>  • F‑based quick estimate | eSMC2<br>teSMC<br>heterozygosity formula | `Selfing/eSMC2‑Selfing/`<br>`Selfing/teSMC‑Transition/`<br>`Selfing/Heterozygosity/` |
-| **Dormancy (β)** | eSMC2 | `Dormancy/` |
-| **Sweepstakes / β‑coalescent (α)** | SMBC | `SMBC/` |
+| **Dormancy (β)** | eSMC2 | `eSMC2‑Dormancy/` |
+| **Sweepstakes / β‑coalescent (α)** | SMBC | `SMBC-Sweepstakes/` |
 | **Multiple markers** | SMCtheo, SMCm | `SMCtheo/` |
 | **Data preprocessing** | VCF → mask → multi‑het‑sep | `SMC_data_processing/` |
 
@@ -70,22 +70,44 @@ and mirrors the MSMC guide.
 
 ---
 
-## 4 Plotting without helper functions
+## 4 Plotting in eSMC2
 
-* **Time axis** (generations ago):
+`eSMC2()` returns scaled quantities (coalescent units) to remain model‑agnostic.  
+To visualise results on a real‑time axis and in effective population
+size (diploids), you have to **rescale** them with the mutation rate you
+supplied to the model.
 
-  ```r
-  time <- results$Tc * (results$mu / mu) * gen_time
-  ```
+| symbol | returned by `eSMC2` | meaning | rescaling factor | becomes |
+|--------|--------------------|---------|------------------|---------|
+| `Tc`   | `results$Tc` | lower & upper bound of each hidden‑state interval (in coalescent units) | $2N_e$ generations → multiply by $N_e$ | time grid (generations ago) |
+| `Xi`   | `results$Xi` | population‑size parameter for each interval: $\\Xi_t = N_{e,t}/N_{e,0}$ | multiply by $N_{e,0}$ | effective $N_e(t)$ |
 
-* **Population size** (diploids):
+The “hidden” scaling factor $N_{e,0}$ can be recovered from the mutation
+rate that maximises the likelihood (`results$mu`) and the empirical
+mutation rate you provided (`mu`).
 
-  ```r
-  Ne_t <- results$Xi * (results$mu / (2 * mu))
-  ```
+### Time axis (generations)
 
-These formulas follow MSMC/MSMC2 scaling.
+```r
+# generations ago for the midpoint of each interval
+Ne0  <- results$mu / mu          # inferred 2Ne (diploids) in generations
+time <- results$Tc * Ne0         # coalescent units × generations
+```
 
+If you prefer calendar years, multiply by the generation time in years
+(e.g. `gen_time <- 1` for annual plants).
+
+### Population size (diploids)
+
+```r
+Ne_t <- results$Xi * 0.5 * Ne0   # Xi × (Ne0 / 2)   because Ne0 is 2Ne
+```
+
+Plot `log10(Ne_t)` against time (log‑scaled x‑axis) to reproduce the
+classic MSMC/MSMC2 stepwise skyline.
+
+These formulas are identical to the post‑processing steps documented for
+MSMC2; only the object names differ.
 ---
 
 ## 5 Warnings & good practice
