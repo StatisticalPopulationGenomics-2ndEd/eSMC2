@@ -8,7 +8,7 @@ chapter (<link to chapter>).
 | topic | tool / section | folder |
 |-------|----------------|--------|
 | **Self‑fertilisation (σ)**<br>  • constant σ<br>  • shift outcrossing → selfing<br>  • F‑based quick estimate | eSMC2<br>teSMC<br>heterozygosity formula | `Selfing/eSMC2‑Selfing/`<br>`Selfing/teSMC‑Transition/`<br>`Selfing/Heterozygosity/` |
-| **Dormancy (β)** | eSMC2 (coming) | `Dormancy/` |
+| **Dormancy (β)** | eSMC2 | `Dormancy/` |
 | **Sweepstakes / β‑coalescent (α)** | SMBC | `SMBC/` |
 | **Multiple markers** | SMCtheo, SMCm | `SMCtheo/` |
 | **Data preprocessing** | VCF → mask → multi‑het‑sep | `SMC_data_processing/` |
@@ -34,24 +34,25 @@ chapter (<link to chapter>).
 
 ## 2 Installing **eSMC2**
 
-```r
-# one‑liner
-remotes::install_github("TPPSellinger/eSMC2")
-```
+1. Download the latest **eSMC2** `.tar.gz` from  
+   <https://github.com/TPPSellinger/eSMC2/releases>
 
-> **Troubleshooting:**  
-> If devtools/remotes is missing: `install.packages("remotes")`.
-
-The repository also ships an **offline installer**:
+2. Install it in R:
 
 ```r
-# run once from the repo root
-source("SMC_data_processing/install_eSMC2.R")
+# install devtools once
+install.packages("devtools")
+library(devtools)
+
+# local path to the .tar.gz you downloaded from
+# https://github.com/TPPSellinger/eSMC2/releases
+path <- "~/Downloads/eSMC2_5.1.3.tar.gz"   # adjust as needed
+install_local(path)
+
+# no root permissions? install into a personal library
+withr::with_libpaths(new = "~/R/local_lib",
+                     install_local(path))
 ```
-
-Edit the path inside that script if you downloaded a newer `.tar.gz`
-release.
-
 ---
 
 ## 3 Input format – “Segregating matrix”
