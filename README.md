@@ -86,6 +86,8 @@ The “hidden” scaling factor $N_{e,0}$ can be recovered from the mutation
 rate that maximises the likelihood (`results$mu`) and the empirical
 mutation rate you provided (`mu`).
 
+---
+
 ### Time axis (generations)
 
 ```r
@@ -96,6 +98,8 @@ time <- results$Tc * Ne0         # coalescent units × generations
 
 If you prefer calendar years, multiply by the generation time in years
 (e.g. `gen_time <- 1` for annual plants).
+
+---
 
 ### Population size (diploids)
 
