@@ -77,7 +77,7 @@ msmc-tools).
 0 1 0 1 0
 1 1 0 0 0
 0 0 0 1 1
-6 6 5 6 5         #   <- row M+1   (all six genomes callable except where shown)
+6 6 5 6 5         #   <- row M+1
 10012 10547 13001 18110 19455   # <- row M+2
 ```
 
