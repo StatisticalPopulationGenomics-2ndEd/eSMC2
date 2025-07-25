@@ -104,7 +104,7 @@ plot(c(1e3, 2e6), c(3, 7), type = "n", log = "x",
      main = "CEU – constant sigma eSMC2 fit")
 lines(gen_time, log10(Ne_t), type = "s", col = "#D55E00")
 ```
-The stepwise curve reproduces Fig.1 of Sellinger et al. 2020.
+The stepwise curve mimics Fig.5 of Sellinger et al. 2020.
 
 # Key arguments
 
