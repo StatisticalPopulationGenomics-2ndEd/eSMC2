@@ -109,9 +109,18 @@ Ne_t <- results$Xi * 0.5 * Ne0   # Xi × (Ne0 / 2)   because Ne0 is 2Ne
 
 Plot `log10(Ne_t)` against time (log‑scaled x‑axis) to reproduce the
 classic MSMC/MSMC2 stepwise skyline.
-
 These formulas are identical to the post‑processing steps documented for
 MSMC2; only the object names differ.
+
+### Example plot
+
+```r
+plot(time, log10(Ne_t), type = "s", log = "x",
+     xlab = "Generations ago", ylab = expression(log[10]~N[e]),
+     main = "eSMC2 demography plot")
+```
+![Example skyline](example_plot.png)
+
 ---
 
 ## 5 Warnings & good practice
