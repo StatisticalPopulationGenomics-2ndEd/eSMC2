@@ -90,16 +90,13 @@ These formulas follow MSMC/MSMC2 scaling.
 
 ## 5 Warnings & good practice
 
-| ⚠︎ Computational cost explodes when … | ⚠︎ Accuracy suffers when … |
+| ⚠︎ Computational cost increases when … | ⚠︎ Accuracy decreases when … |
 |--------------------------------------|---------------------------|
-| • > 1 chromosome in the same fit<br>• > 10 haplotypes analysed<br>• > 80 hidden states | • < 30 hidden states<br>• sequences < 1 Mb<br>• < 1000 SNPs<br>• ρ ≫ θ per bp |
+| • > 1 chromosome in one analysis is used<br>• > 10 haplotypes are simultaneously analyzed<br>• > 60 hidden states are used | • < 30 hidden states are used<br>• sequences < 1 Mb<br>• < 1000 SNPs<br>• ρ ≫ θ per bp |
 
-*Recombination* can be underestimated when ρ > θ and challenging life‑history
-parameters apply.  
-`eSMC2` **cannot disentangle selfing from seed‑banking**—avoid
-simultaneous estimation unless strong priors are available.
+Depending on the ecological parameters, the recombination rate can be undersetimated if, per base pair, the recombination rate is higher than the mutation rate.
 
-Always use the **latest tag** (bug fixes & new features).
+`eSMC2` **cannot disentangle selfing from seed‑banking**—avoid simultaneous estimation unless strong priors are available.
 
 ---
 
