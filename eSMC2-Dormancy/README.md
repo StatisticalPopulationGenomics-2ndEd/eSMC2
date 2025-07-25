@@ -15,6 +15,7 @@ history of a *Daphnia pulex* population with **eSMC2**.
 
 - 6 haplotypes (3 diploid individuals)
 - 3 scaffolds — FLTH01000001, FLTH01000002, FLTH01000003
+
 Even this small slice of the genome is enough to recover a germination
 probability β < 0.3, matching the findings of Sellinger et al. 2020.
 Running the full Daphnia genome with more individuals will narrow the accuracy.
