@@ -138,14 +138,14 @@ Each sub‑folder contains its own README plus runnable example.
 
 ## 8 Citing this work
 
-* Korfmann K. (2024)  
-  *Simultaneous Inference of Past Demography and Selection from the Ancestral Recombination Graph under the Beta Coalescent.* **PCI**.
 * Sellinger T. et al. (2020)
   *Inference of past demography, dormancy and self‑fertilization rates from whole genome sequence data.* **PLOS Genetics**.  
 * Sellinger T. et al. (2021)  
   *Limits and convergence properties of the sequentially Markovian coalescent.* **Molecular Ecology Resources**.
 * Struett S. et al. (2023)  
   *Joint inference of evolutionary transitions to self-fertilization and demographic history using whole-genome sequences.* **Elife**.
+* Korfmann K. (2024)  
+  *Simultaneous Inference of Past Demography and Selection from the Ancestral Recombination Graph under the Beta Coalescent.* **PCI**.
 * Sellinger T. et al. (2024)  
   *Improved inference of population histories by integrating genomic and epigenomic data.* **Elife**.
 
