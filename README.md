@@ -63,7 +63,7 @@ Instead it needs a segregation matrix that captures, for every SNP,
 callable at that position, and (3) the SNP’s genomic coordinate.
 It is similar to a transposed VCF:
 
-* **Rows 1 … *M***  → *haplotypes* → one row per haplotype (phased). Alleles can be A/C/G/T or integer codes 0/1/2/3 (faster). Missing data = “N” or dot.  
+* **Rows 1 … *M***  → one row per *haplotype* (phased). Alleles can be A/C/G/T or integer codes 0/1/2/3 (faster). Missing data = “N” or dot.  
 * **Row *M* + 1**   → number of *called* sites per column; this lets the HMM ignore coverage gaps just like MSMC.  
 * **Row *M* + 2**   → genomic *position* along the scaffold/chromosome; must be strictly increasing.
 
