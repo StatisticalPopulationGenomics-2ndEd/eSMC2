@@ -65,7 +65,7 @@ withr::with_libpaths(new = "~/R/local_lib",
 * **Row *M* + 2**   → genomic *position* (1‑based).
 
 Columns ≙ SNPs.  
-Conversion from VCF is automated in `SMC_data_processing/`
+Conversion from VCF is explained in `SMC_data_processing/`
 and mirrors the MSMC guide.
 
 ---
