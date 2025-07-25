@@ -2,8 +2,8 @@
 # eSMC2 — Tutorials for the *Statistical Population Genomics* Book Chapter
 
 This project gathers **worked examples**, helper scripts and a tiny
-demo data set that accompany the “Inference of life‑history traits”
-chapter (<link to chapter>).
+demo data set that accompany the “Inference of Biological Traits using the
+Sequentially Markovian Coalescent” chapter (<link to chapter>).
 
 | topic | tool / section | folder |
 |-------|----------------|--------|
