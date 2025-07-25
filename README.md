@@ -88,7 +88,7 @@ mutation rate you provided (`mu`).
 
 ---
 
-### Time axis (generations)
+### Time axis (generations)
 
 ```r
 # generations ago for the midpoint of each interval
@@ -101,7 +101,7 @@ If you prefer calendar years, multiply by the generation time in years
 
 ---
 
-### Population size (diploids)
+### Population size (diploids)
 
 ```r
 Ne_t <- results$Xi * 0.5 * Ne0   # Xi × (Ne0 / 2)   because Ne0 is 2Ne
