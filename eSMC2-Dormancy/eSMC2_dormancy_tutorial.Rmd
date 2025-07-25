@@ -1,0 +1,152 @@
+---
+title: "Dormancy (β) Demography with eSMC2"
+author: "Popgen lab – TUM"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+  pdf_document:
+    toc: true
+    number_sections: true
+    latex_engine: xelatex
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+library(eSMC2)
+```
+
+# Introduction
+This tutorial reproduces the *Daphnia pulex* dormancy analysis of
+Sellinger et al. (2020).
+We load a pre‑computed eSMC2 fit (\(\beta\) + demography). 
+
+# Input & parameters
+```{r}
+##############################
+# Parameters to tweak
+##############################
+M          <- 6               # number of haplotypes to load
+mu         <- 4.33e-9         # mutation rate per bp per generation
+r          <- (8.00e-8)/6     # recombination rate per bp per generation
+nStates    <- 40              # hidden states in HMM
+##############################
+```
+**Why divide _r_ by 6?**  
+*Daphnia* has five clonal (asexual) generations followed by one sexual
+generation per year. Recombination happens **only** in the sexual round,
+so the per‑generation crossover rate used by eSMC2 must be the
+annual rate (8 × 10⁻⁸) divided by the total number of clonal + sexual
+cycles (= 6).
+
+
+
+# Getting (or loading) the eSMC2 fit
+```{r}
+rdata <- "eSMC2_Daphnia_dormancy.RData"
+
+if (file.exists(rdata)) {
+  load(rdata)
+  message("Loaded saved fit.")
+} else {
+  M       <- 6
+  mu      <- 4.00e-9
+  r       <- 5.00e-8
+  nStates <- 40
+  files   <- list.files(pattern = "*.multihetsep.txt")
+  mats    <- lapply(files, \(f) Get_real_data(dirname(f), M, basename(f), "\t"))
+  mats    <- lapply(mats, \(m) m[c(1:10, 21, 22), ])
+
+  results <- eSMC2(n = nStates, rho = r/mu, O = mats,
+                   SB = TRUE, SF = FALSE, Rho = FALSE,
+                   BoxP = c(3,3), BoxB = c(0.3,0.99),
+                   NC = length(mats))
+  save(results, mu, r, file = rdata, compress = "xz")
+}
+```
+
+```{r, eval=TRUE}
+cat(sprintf("Germination rate β  = %.3f\n", results$beta))
+```
+
+The fitted germination probability is **β ≈ 0.24**.  
+In eSMC2 a “generation” is one complete reproductive cycle—clonal
+(parthenogenetic) or sexual.  
+Because β is the chance that a resting egg hatches in the *next* cycle,
+the expected number of **full dormant cycles** is
+
+\[
+\text{dormancy length} \;=\; \frac{1}{\beta}-1
+                        \;=\; \frac{1}{0.24}-1
+                        \;\approx\; 3.2\text{ cycles}.
+\]
+
+For *Daphnia pulex* we assume, solely for illustration, **five clonal +
+one sexual cycle per year** (6 cycles total, as in Sellinger *et al.*
+2020).  Under that schedule the average egg remains dormant for roughly
+3 complete reproductive cycles. Which is clearly different from the no‑dormancy case (β = 1).
+
+> **Note :** if a different population follows, say, 3 or 8 clonal rounds
+> before the sexual phase, the `r`‑scaling should be adjusted and the
+> biological interpretation updated accordingly (as the $\rho/\theta$
+> ratio can be affected); the eSMC2 code itself remains
+> unchanged.  Across all tested clonal counts, Sellinger *et al.* always
+> recovered β < 0.3, bounding the mean dormancy between 3 and
+> 18 cycles and confirming at least moderate dormancy in *D. pulex*.
+
+# Plotting \(N_{e}(t)\)
+```{r}
+Ne0  <- results$mu / mu          # 2Ne in generations
+time <- results$Tc * Ne0
+Ne_t <- results$Xi * 0.5 * Ne0   # diploid correction
+
+plot(time, log10(Ne_t), type = "s", log = "x",
+     xlab = "Generations ago", ylab = expression(log[10]~N[e]),
+     main = expression("Daphnia – dormancy fit ("*beta*")"))
+```
+
+For speed and clarity this tutorial runs on 6 haplotypes and a small
+genomic region. Using the full genome and more
+individuals will tighten the confidence in the demography. The solid line shows effective
+population size; the x‑axis is generations ago, on a log scale.
+
+# Key arguments
+
+| Argument | Purpose |
+|----------|---------|
+| `n` | hidden‑state count (time grid) |
+| `rho` | prior $\rho/\theta$ ( = $r/\mu$ ) |
+| `O` | segregating‑site matrix (list = multiple scaffolds) |
+| `SF`, `SB`, `Rho` | inference of selfing $\sigma$, germination $\beta$, recombination rate |
+| `BoxP`, `Boxs`, `BoxB`, `Boxr` | search bounds (population size, $\sigma$, $\beta$, $\rho$) |
+| `NC` | number of chromosomes / threads |
+| `LH_opt`, `FAST` | likelihood vs. Baum–Welch optimisation |
+---
+SB = TRUE → infer β (germination)
+BoxB → search range for β
+SF = FALSE → keep σ fixed (no selfing in this analysis)
+---
+
+**When to use `LH_opt = TRUE`?**  
+If $\rho/\theta > 1$ or the Baum–Welch iterations converge poorly,  
+enabling `LH_opt = TRUE` triggers a direct likelihood‑maximisation step
+afterwards, which often stabilises the final estimates.
+
+---
+
+# Returned values
+
+| Element | Description |
+|---------|-------------|
+| `LH` | final log‑likelihood |
+| `Tc` | coalescent time grid |
+| `Xi` | relative $N_e$ per state |
+| `sigma`, `beta`, `rho` | fitted life‑history parameters ($\sigma$, $\beta$, $\rho$) |
+| `N`, `M`, `q` | estimated HMM parameters |
+
+---
+
+# References
+
+* Sellinger T. & Donnelly P. (2020) Inference of past demography, dormancy and self-fertilization rates from whole genome sequence data – *PLOS Genetics*  
