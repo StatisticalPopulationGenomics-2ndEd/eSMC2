@@ -1,93 +1,151 @@
-# PopulationGenomicsChapter
 
+# eSMC2 — Tutorials for the *Statistical Population Genomics* Book Chapter
 
+This project gathers **worked examples**, helper scripts and a tiny
+demo data set that accompany the “Inference of life‑history traits”
+chapter (<link to chapter>).
 
-## Getting started
+| topic | tool / section | folder |
+|-------|----------------|--------|
+| **Self‑fertilisation (σ)**<br>  • constant σ<br>  • shift outcrossing → selfing<br>  • F‑based quick estimate | eSMC2<br>teSMC<br>heterozygosity formula | `Selfing/eSMC2‑Selfing/`<br>`Selfing/teSMC‑Transition/`<br>`Selfing/Heterozygosity/` |
+| **Dormancy (β)** | eSMC2 (coming) | `Dormancy/` |
+| **Sweepstakes / β‑coalescent (α)** | SMBC | `SMBC/` |
+| **Multiple markers** | SMCtheo, SMCm | `SMCtheo/` |
+| **Data preprocessing** | VCF → mask → multi‑het‑sep | `SMC_data_processing/` |
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+---
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+## 1 Quick start
 
-## Add your files
+1. **Clone the repo**
 
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/ee/gitlab-basics/add-file.html#add-a-file-using-the-command-line) or push an existing Git repository with the following command:
+   ```bash
+   git clone https://gitlab.lrz.de/population_genetics/populationgenomicschapter.git
+   cd populationgenomicschapter
+   ```
 
+2. Open any `*.html` or `*.pdf` inside the tutorial folders for an
+   immediate walk‑through (no software required).
+
+3. To **rerun the code** you need R (≥ 4.1) plus the `eSMC2` package
+   (see install guide below).
+
+---
+
+## 2 Installing **eSMC2**
+
+```r
+# one‑liner
+remotes::install_github("TPPSellinger/eSMC2")
 ```
-cd existing_repo
-git remote add origin https://gitlab.lrz.de/population_genetics/populationgenomicschapter.git
-git branch -M main
-git push -uf origin main
+
+> **Troubleshooting:**  
+> If devtools/remotes is missing: `install.packages("remotes")`.
+
+The repository also ships an **offline installer**:
+
+```r
+# run once from the repo root
+source("SMC_data_processing/install_eSMC2.R")
 ```
 
-## Integrate with your tools
+Edit the path inside that script if you downloaded a newer `.tar.gz`
+release.
 
-- [ ] [Set up project integrations](https://gitlab.lrz.de/population_genetics/populationgenomicschapter/-/settings/integrations)
+---
 
-## Collaborate with your team
+## 3 Input format – “Segregating matrix”
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/ee/user/project/merge_requests/merge_when_pipeline_succeeds.html)
+`eSMC2()` expects a **segregating matrix**:
 
-## Test and Deploy
+* **Rows 1 … *M***  → *haplotypes* (A/C/G/T or 0/1/2/3).  
+* **Row *M* + 1**   → number of *called* sites per column (as
+  in MSMC).  
+* **Row *M* + 2**   → genomic *position* (1‑based).
 
-Use the built-in continuous integration in GitLab.
+Columns ≙ SNPs.  
+Conversion from VCF is automated in `SMC_data_processing/`
+and mirrors the MSMC guide.
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/index.html)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+---
 
-***
+## 4 Regularisation penalty (optional)
 
-# Editing this README
+Population‑size parameters $\Xi$ can be L1/L2‑penalised:
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+$$
+\mathrm{LH}_{\text{pen}} = \mathrm{LH}
+- L_1\!\left(10^{|\log_{10} \Xi|}\right)
+- L_2\!\left(10^{|\log_{10} \Xi|^2}\right)
+$$
 
-## Suggestions for a good README
+We **recommend bounding** `BoxP` instead; penalties are mainly for
+testing.
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+---
 
-## Name
-Choose a self-explaining name for your project.
+## 5 Plotting without helper functions
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+* **Time axis** (generations ago):
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+  ```r
+  time <- results$Tc * (results$mu / mu) * gen_time
+  ```
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+* **Population size** (diploids):
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+  ```r
+  Ne_t <- results$Xi * (results$mu / (2 * mu))
+  ```
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+These formulas follow MSMC/MSMC2 scaling.
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+---
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+## 6 Warnings & good practice
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+| ⚠︎ Computational cost explodes when … | ⚠︎ Accuracy suffers when … |
+|--------------------------------------|---------------------------|
+| • > 1 chromosome in the same fit<br>• > 10 haplotypes analysed<br>• > 80 hidden states | • < 30 hidden states<br>• sequences < 1 Mb<br>• < 1000 SNPs<br>• ρ ≫ θ per bp |
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+*Recombination* can be underestimated when ρ > θ and challenging life‑history
+parameters apply.  
+`eSMC2` **cannot disentangle selfing from seed‑banking**—avoid
+simultaneous estimation unless strong priors are available.
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+Always use the **latest tag** (bug fixes & new features).
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+---
 
-## License
-For open source projects, say how it is licensed.
+## 7 Repository layout
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+```text
+PopulationGenomicsChapter/
+├── Selfing/
+│   ├── eSMC2‑Selfing/
+│   ├── teSMC‑Transition/
+│   └── Heterozygosity/
+├── Dormancy/
+├── SMBC/
+├── SMCtheo/
+│   └── SMCm/
+└── SMC_data_processing/
+```
+
+Each sub‑folder contains its own README plus runnable example.
+
+---
+
+## 8 Citing this work
+
+* Sellinger T., Donnelly P. et al. (2020)  
+  *Inference of past demography, dormancy and self‑fertilization rates
+  from whole genome sequence data.* **PLOS Genetics**.  
+* Nordborg M. (1997)  
+  *The Coalescent Process with Selfing.* **Genetics**.
+
+Please cite the original paper if you use **eSMC2** in your research.
+
+---
+
+_Last updated: 2025‑07‑25_
