@@ -116,10 +116,9 @@ MSMC2; only the object names differ.
 
 ```r
 plot(time, log10(Ne_t), type = "s", log = "x",
-     xlab = "Generations ago", ylab = expression(log[10]~N[e]),
-     main = "eSMC2 demography plot")
+     xlab = "Generations ago", ylab = expression(log[10]~N[e]))
 ```
-![Example skyline](example_plot.png)
+![Example skyline](Example_plot.png)
 
 ---
 
