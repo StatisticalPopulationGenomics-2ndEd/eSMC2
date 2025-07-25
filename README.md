@@ -57,16 +57,29 @@ withr::with_libpaths(new = "~/R/local_lib",
 
 ## 3 Input format – “Segregating matrix”
 
-`eSMC2()` expects a **segregating matrix**:
+`eSMC2()` does not read VCFs directly.
+Instead it needs a segregation matrix that captures, for every SNP,
+(1) the alleles carried by each haplotype, (2) how many bases were
+callable at that position, and (3) the SNP’s genomic coordinate.
+It is similar to a transposed VCF:
 
-* **Rows 1 … *M***  → *haplotypes* (A/C/G/T or 0/1/2/3).  
-* **Row *M* + 1**   → number of *called* sites per column (as
-  in MSMC).  
-* **Row *M* + 2**   → genomic *position* (1‑based).
+* **Rows 1 … *M***  → *haplotypes* → one row per haplotype (phased). Alleles can be A/C/G/T or integer codes 0/1/2/3 (faster). Missing data = “N” or dot.  
+* **Row *M* + 1**   → number of *called* sites per column; this lets the HMM ignore coverage gaps just like MSMC.  
+* **Row *M* + 2**   → genomic *position* along the scaffold/chromosome; must be strictly increasing.
 
-Columns ≙ SNPs.  
-Conversion from VCF is explained in `SMC_data_processing/`
-and mirrors the MSMC guide.
+Columns therefore correspond to SNPs; rows to biological information.  
+Conversion from VCF is explained in `SMC_data_processing/`, which uses bcftools, GATK, and
+msmc-tools).
+
+### Example snippet (3 haplotypes, 5 SNPs)
+
+```sql
+0 1 0 1 0
+1 1 0 0 0
+0 0 0 1 1
+6 6 5 6 5         #   ← row M+1   (all six genomes callable except where shown)
+10012 10547 13001 18110 19455   # ← row M+2
+```
 
 ---
 
