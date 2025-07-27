@@ -1,9 +1,9 @@
 
 # eSMC2 — Tutorials for the *Statistical Population Genomics* Book Chapter
 
-This project gathers **worked examples**, helper scripts and a tiny
-demo data set that accompany the “Inference of Biological Traits using the
-Sequentially Markovian Coalescent” chapter (<link to chapter>).
+This project includes worked examples, helper scripts and tiny
+demo data sets that accompany the “Inference of Biological Traits using the
+Sequentially Markovian Coalescent” chapter (link<link to chapter>).
 
 | topic | tool / section | folder |
 |-------|----------------|--------|
