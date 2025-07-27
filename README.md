@@ -61,7 +61,8 @@ withr::with_libpaths(new = "~/R/local_lib",
 Instead it needs a segregation matrix that captures, for every SNP,
 (1) the alleles carried by each haplotype, (2) how many bases were
 callable at that position, and (3) the SNP’s genomic coordinate.
-It is similar to a transposed VCF:
+It is similar to a transposed Multihetsep file (see further information in the MSMC guide  
+<https://github.com/stschiff/msmc-tools/blob/master/msmc-tutorial/guide.md>):
 
 * **Rows 1 … *M***  → one row per *haplotype* (phased). Alleles can be A/C/G/T or integer codes 0/1/2/3 (faster). Missing data = “N” or dot.  
 * **Row *M* + 1**   → number of *called* sites per column; this lets the HMM ignore coverage gaps just like MSMC.  
