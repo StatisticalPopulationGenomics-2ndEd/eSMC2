@@ -131,7 +131,10 @@ MSMC2; only the object names differ.
 plot(time, log10(Ne_t), type = "s", log = "x",
      xlab = "Generations ago", ylab = expression(log[10]~N[e]))
 ```
-![Example skyline](Example_plot.png)
+<!-- 60 % width example -->
+<p align="center">
+  <img src="Example_plot.png" width="60%">
+</p>
 
 ---
 
