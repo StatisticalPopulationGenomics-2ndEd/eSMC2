@@ -32,7 +32,7 @@ You will need:
 
 Store your BAM files in a directory called "bamFiles" and your reference fasta in a directory called "reference."
 
-Create a directory for you VCFs that are output from HaplotypeCaller.
+Create a directory for your VCFs that are output from HaplotypeCaller.
 
 ```
 mkdir VCFs
