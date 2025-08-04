@@ -34,7 +34,7 @@ gatk --java-options "-Xmx4g" GenotypeGVCFs \
 
 ```
 
-The ```--include-non-variant-sites``` flag will make sure we have a genotype call for every site in the GVCF. This will be important for out filtering step.
+The ```--include-non-variant-sites``` flag will make sure we have a genotype call for every site in the GVCF. This will be important for our filtering step.
 
 ## Create SNP VCF and callable sites VCF
 
