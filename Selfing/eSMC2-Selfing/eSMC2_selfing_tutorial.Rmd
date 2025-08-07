@@ -148,5 +148,4 @@ afterwards, which often stabilises the final estimates.
 
 # References
 
-* Sellinger T. & Donnelly P. (2020) Inference of past demography, dormancy and self-fertilization rates from whole genome sequence data – *PLOS Genetics*  
-* Nordborg M. (1997) The Coalescent Process with Selfing – *Genetics*
+* Sellinger T. et al. (2020) Inference of past demography, dormancy and self-fertilization rates from whole genome sequence data – *PLOS Genetics*
