@@ -3,16 +3,22 @@ title: "Analysis with teSMC to infer a transition to selfing event for a Single 
 author: "Popgen lab - TUM"
 date: "`r Sys.Date()`"
 output:
+  pdf_document:
+    toc: true
+    latex_engine: xelatex     # <-- add this
   html_document:
     toc: true
     toc_float: true
-  pdf_document:
-    toc: true
 ---
 
 # Introduction
 
-This analysis processes eSMC (ecological Sequentially Markovian Coalescent) data for a single chromosome using the `eSMC2` package in R. The goal is to estimate the effective population size and selfing rate over time.
+This analysis processes eSMC (ecological Sequentially Markovian Coalescent) data for a single chromosome using the `eSMC2` package in R. The goal is to estimate the effective population size and **self-fertilisation rate** over time.
+
+> **About the selfing-rate parameter \(\sigma\)**  
+> \(\sigma = 0\): 100 % outcrossing (no selfing)  
+> \(\sigma = 1\): obligate self-fertilisation (no outcrossing)  
+> teSMC allows \(\sigma\) to change between epochs, so vertical jumps in the \(\sigma(t)\) curve mark evolutionary transitions between predominantly out-crossing and predominantly selfing mating systems.
 
 # Load Libraries
 
@@ -22,7 +28,7 @@ library(eSMC2)
 ```
 
 # Set Parameters
-Here we can adjust the input for eSMC. 
+Here we can adjust the input for eSMC.
 ```{r}
 # Parameters
 M <- 32         # Number of haplotypes
@@ -31,6 +37,7 @@ mu <- 7e-9      # Mutation rate per site per generation
 r <- 3.5e-8     # Recombination rate per site per generation
 chrom_name <- 1  # Name of the chromosome
 ```
+*The ratio \(r/\mu\) sets the prior for $\rho/\theta$; if you use species‑specific values, update `mu` and `r` accordingly.*
 
 # Load Data
 
@@ -49,6 +56,9 @@ Os_input <- Get_real_data(
 
 print(Os_input[1:34, 1:7])
 ```
+The *multi‑het‑sep* object `Os_input` is a list of matrices (one per scaffold/window). Rows correspond to haplotypes, columns to biallelic sites. Row `[33,]` represents the `M + 1` line described in the book chapter and is a single row of integers giving the number of confidently called sites between successive segregating sites, the same information contained in a multihetsep file but laid out horizontally (MSMC stores it in the transposed orientation). The M + 1 line specifies the number of sites called between two segregating sites, as used in MSMC. 
+
+Row `[34,]` provides the positions of the SNPs along the sequence. The number of columns in the matrix should correspond to the total number of SNPs (having non segregating site in the segregating matrix does not impact results, just computation time at the beginning). 
 
 ```{r}
 # Remove specific haplotypes from the data
@@ -138,6 +148,15 @@ legend(
 )
 ```
 
+**Reading Ne plot:**
+
+- X-axis = generations before present (log scale).  
+- Y-axis = log10 Ne.  
+
+Up-steps = expansions; down-steps = bottlenecks.  
+Accounted for high contemporary selfing (σ ≈ 0.86).
+
+
 ```{r}
 # Define the plot area for selfing rate
 plot(
@@ -170,3 +189,33 @@ legend(
 )
 ```
 
+**Reading σ plot**:  
+sigma=1 → full selfing; sigma=0 → full outcrossing.  
+Drop from ≈0.86 to ≈0.03 shows a transition.
+
+
+### Key Arguments
+
+| Arg    | Description |
+|--------|---------|
+| n      | time grid resolution |
+| model  | σ-change model |
+| estimate| SF = selfing+Ne |
+| Boxs   | σ bounds |
+| BoxP   | Ne bounds |
+| Big_Window| If TRUE, it uses MSMC2-style larger time windows. |
+
+
+### Returned
+
+| Element | Description |
+|---------|------|
+| sigma   | σ per epoch |
+| Xi      | relative Ne |
+| Tc      | time grid |
+| LH      | log-likelihood |
+
+
+# References
+
+* Struett et al. (2023) Joint inference of evolutionary transitions to self-fertilization and demographic history using whole-genome sequences – *Elife*  
