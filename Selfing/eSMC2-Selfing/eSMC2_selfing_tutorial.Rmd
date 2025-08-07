@@ -29,11 +29,13 @@ library(eSMC2)
 ```
 
 # Introduction
-This walk‑through shows how to infer
-- the genome‑wide self‑fertilisation rate (\(\sigma\)) and
-- a stepwise effective population size trajectory \(N_{e}(t)\)
-from phased whole‑genome data with eSMC2 (Sellinger et al. 2020).
-A tiny CEU data set is bundled so the run finishes in < 1 min on a laptop.
+This walk-through shows how to infer
+
+- the genome-wide self-fertilisation rate (\(0 \le \sigma \le 1\); 0 = pure outcrossing, 1 = obligate selfing)
+- a step-wise effective population-size trajectory \(N_{e}(t)\)
+
+from phased whole-genome data with eSMC2 (Sellinger et al. 2020).
+A tiny *Arabidopsis thalina* data set of the CEU population is bundled so the run finishes in 5-10 min on a laptop.
 
 # Input & parameters
 ```{r}
@@ -66,7 +68,7 @@ Os <- lapply(Os, \(mat) mat[c(1:10, 21, 22), ])  # thin to 10 inds
 
 
 
-# Getting (or loading) the eSMC2 fit
+# Running (or loading) eSMC2
 ```{r}
 # eSMC2 fit — code is shown, but no absolute paths inside
 if (file.exists(file_rdata)) {
@@ -89,7 +91,8 @@ if (file.exists(file_rdata)) {
 
 ```{r, eval=TRUE}
 sigma_hat <- results$sigma
-cat(sprintf("Genome‑wide selfing rate  σ̂ = %.3f\n", sigma_hat))
+cat(sprintf("Genome-wide selfing rate  σ̂ = %.3f (≈ %.1f%% selfing)\n",
+            sigma_hat, sigma_hat * 100))
 ```
 
 # Plotting \(N_{e}(t)\)
@@ -104,7 +107,13 @@ plot(c(1e3, 2e6), c(3, 7), type = "n", log = "x",
      main = "CEU – constant sigma eSMC2 fit")
 lines(gen_time, log10(Ne_t), type = "s", col = "#D55E00")
 ```
-The stepwise curve mimics Fig.5 of Sellinger et al. 2020.
+The stepwise curve mimics Fig.5 of Sellinger et al. 2020. The orange step-function traces the inferred **diploid effective population size \(N_{e}\)** through
+time.  The x-axis is on a log scale of **generations ago** (left = recent past, right = deep past).
+Up-steps indicate population expansions, down-steps indicate contractions or bottlenecks.
+Because eSMC2 assumes a constant self-fertilisation rate (here σ̂ ≈ 0.91), the curve represents
+changes in census size *after* accounting for the mating system.
+Solid horizontal segments are periods where \(N_{e}\) is inferred to have remained roughly constant,
+while vertical jumps mark the model’s break-points between epochs.
 
 # Key arguments
 
