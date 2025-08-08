@@ -162,7 +162,7 @@ PopulationGenomicsChapter/
 ├── Dormancy/
 ├── SMBC/
 ├── SMCtheo/
-│   └── SMCm/
+├── SMCm/
 └── SMC_data_processing/
 ```
 
