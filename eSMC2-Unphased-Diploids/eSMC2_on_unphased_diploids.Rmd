@@ -55,7 +55,7 @@ cat("Haploids per chromosome:", M, " (= ", n_dip, " diploids)\n", sep = "")
 
 
 # Encode nucleotides to 0/1 (biallelic sites only)
-eSMC2 expects a 0/1/2 coding for the hap rows (`0` = reference/major allele, `1` = alternate/minor; `2` = missing). We encode per chromosome using all haploids to find the two alleles and set a consistent 0/1 mapping. We keep the two meta rows unchanged and simply append them at the bottom.
+eSMC2 expects a 0/1/2 coding for the haplotype rows (`0` = reference/major allele, `1` = alternate/minor; `2` = missing). For the combined CEU-style file (many individuals, raw A/C/G/T per site), we first determine the two alleles per site across all haplotypes, assign the majority to `0` and the minority to `1`, and keep the two meta rows unchanged at the bottom.
 ```{r}
 encode_chr_01 <- function(chr_mat, drop_non_biallelic = TRUE) {
   nuc  <- c("A","C","G","T")
@@ -113,7 +113,7 @@ for (i in dip_ids) {
 NC <- length(obs_list)
 cat("Built", NC, "per-individual matrices (expect 4)\n")
 
-# quick peek at the first diploid's first 40 sites
+
 cat("Preview first diploid (rows: hap1, hap2, meta1, meta2):\n")
 print(obs_list[[1]][, 1:40])
 ```
@@ -123,10 +123,10 @@ Now we pass the list as the third positional argument to `eSMC2()` and specify `
 ```{r, eval=FALSE}
 res <- eSMC2(
   n    = as.integer(n_hidden),
-  rho  = rho / mu,         # rho/mu ratio
-  obs_list,                # IMPORTANT: 3rd positional arg (do not name)
-  SF   = TRUE,             # site frequency likelihood on
-  Rho  = FALSE,            # recombination map off (use constant rho)
+  rho  = rho / mu,        
+  obs_list,                
+  SF   = TRUE,             
+  Rho  = FALSE,            
   BoxP = c(3, 3),
   NC   = NC
 )
@@ -144,9 +144,9 @@ For highly selfing species, within-individual heterozygosity is typically very l
 
 
 # Input individuals independently (as in the dormancy tutorial)
-The `encode_chr_01()` step is only required for combined CEU-style `.mhs` files, where the haplotype rows contain raw nucleotides (A/C/G/T) for many individuals in a single file.
-If instead you have one `.mhs` file per individual with an allele-pair column (e.g. `TA`, `AG`) — as in the dormancy example — then `Get_real_data()` already returns the required 0/1/2 matrix for each file.
-In that case, you can skip the `encode_chr_01()` step entirely and simply:
+The `encode_chr_01()` step is only required for combined CEU-style `.mhs` files (raw A/C/G/T across many individuals in one file).
+If instead you have one `.mhs` per individual with an allele-pair column (e.g. `TA`, `AG`) — as in the dormancy example — then `Get_real_data()` already returns the required 0/1/2 matrix for each file.
+In that case, you can skip the `encode_chr_01()` step entirely and do:
 
 ```{r, eval=FALSE}
 files   <- list.files(pattern = "*.multihetsep.txt")
@@ -158,6 +158,5 @@ results <- eSMC2(n = nStates, rho = r/mu, mats,
                  NC = length(mats))
 ```
 
-In the CEU example above, all individuals were combined in a single `.mhs` file.
-We therefore subsetted the combined matrix by diploid, encoded 0/1 for each, and built a list of per-individual matrices for `eSMC2`.
-In the dormancy tutorial, by contrast, each diploid was already in its own `.mhs` file, so we could load one matrix per file and pass the list directly to `eSMC2` without extra transformation.
+In the CEU example above, all individuals are stored in a single `.mhs` file. We therefore subset the combined matrix by diploid, encode 0/1 for each, and build a list of per-individual matrices for `eSMC2`.
+In the dormancy tutorial, each diploid is already in its own `.mhs`, so we load one matrix per file and pass the list directly to `eSMC2` without extra transformation.
