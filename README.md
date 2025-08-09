@@ -180,7 +180,7 @@ Each sub‑folder contains its own README plus runnable example.
 
 ---
 
-## Support
+## 8 Support
 For assistance or inquiries, please [email Lukas Metzger (lukas.metzger@tum.de)](mailto:lukas.metzger@tum.de) or [Miles Anderson (miles.anderson@tum.de)](mailto:miles.anderson@tum.de).
 
 _Last updated: 2025‑07‑25_
