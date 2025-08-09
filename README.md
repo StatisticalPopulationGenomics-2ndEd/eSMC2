@@ -10,7 +10,7 @@ Sequentially Markovian Coalescent” chapter (link<link to chapter>).
 | **Self‑fertilisation (σ)**<br>  • constant σ<br>  • shift outcrossing → selfing<br>  • F‑based quick estimate | eSMC2<br>teSMC<br>heterozygosity formula | `Selfing/eSMC2‑Selfing/`<br>`Selfing/teSMC‑Transition/`<br>`Selfing/Heterozygosity/` |
 | **Dormancy (β)** | eSMC2 | `eSMC2‑Dormancy/` |
 | **Sweepstakes / β‑coalescent (α)** | SMBC | `SMBC-Sweepstakes/` |
-| **Multiple markers** | SMCtheo, SMCm | `SMCtheo/` |
+| **Multiple markers** | SMCtheo, SMCm | `SMCtheo/` & `SMCm/` |
 | **Data preprocessing** | VCF → mask → multi‑het‑sep | `SMC_data_processing/` |
 
 ---
@@ -180,7 +180,7 @@ Each sub‑folder contains its own README plus runnable example.
 
 ---
 
-## 8 Support
+## 8 Support
 For assistance or inquiries, please [email Lukas Metzger (lukas.metzger@tum.de)](mailto:lukas.metzger@tum.de) or [Miles Anderson (miles.anderson@tum.de)](mailto:miles.anderson@tum.de).
 
 _Last updated: 2025‑07‑25_
