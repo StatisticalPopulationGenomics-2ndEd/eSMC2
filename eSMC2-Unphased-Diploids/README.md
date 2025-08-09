@@ -10,7 +10,7 @@ Tutorial and example code for running **eSMC2** with **multiple unphased diploid
 
 ## Repository layout
 
-- `eSMC2_UnphasedDiploids.Rmd` — main tutorial (with the accompanying HTML/PDF output).
+- `eSMC2_on_unphased_diploids.Rmd` — main tutorial (with the accompanying HTML/PDF output).
 - `CEU_regions.mhs` is used from [PopulationGenomicsChapter/Selfing/eSMC2-Selfing](../Selfing/eSMC2-Selfing/)
 - Daphnia `*.mhs` are used from [PopulationGenomicsChapter/Dormancy](../Dormancy/)
 
