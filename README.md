@@ -146,7 +146,7 @@ plot(time, log10(Ne_t), type = "s", log = "x",
 
 Depending on the ecological parameters, the recombination rate can be undersetimated if, per base pair, the recombination rate is higher than the mutation rate.
 
-`eSMC2` **cannot disentangle selfing from seed‑banking**—avoid simultaneous estimation unless strong priors are available.
+`eSMC2` **cannot disentangle selfing from seed‑banking**; therefore it is recommendet to avoid simultaneous estimation unless strong priors are available.
 
 ---
 
@@ -179,5 +179,8 @@ Each sub‑folder contains its own README plus runnable example.
 * Sellinger T. et al. (2024), *Improved inference of population histories by integrating genomic and epigenomic data.* **Elife**.
 
 ---
+
+## Support
+For assistance or inquiries, please [email Lukas Metzger (lukas.metzger@tum.de)](mailto:lukas.metzger@tum.de) or [Miles Anderson (miles.anderson@tum.de)](mailto:miles.anderson@tum.de).
 
 _Last updated: 2025‑07‑25_
