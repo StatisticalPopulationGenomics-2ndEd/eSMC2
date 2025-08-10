@@ -140,8 +140,17 @@ plot(time, log10(Ne_t), type = "s", log = "x",
 
 ## 5 Running with multiple unphased diploids (two input patterns)
 
-`eSMC2` can take a **list of segregating matrices** as its third positional argument.  
-Each matrix must have:
+`eSMC2` can handle **multiple unphased genomes** by exploiting its composite-likelihood framework:  
+each diploid individual is treated as **one chromosome**, represented internally as two pseudo-haploid rows plus the two meta-information rows from the `.mhs` file.  
+You subset the segregating matrix **per individual**, then pass the resulting list of per-individual matrices to `eSMC2()` as its **third positional argument**.  
+
+When doing this, `NC` in the `eSMC2()` call should be:  
+
+number of individuals × number of chromosomes per individual
+
+`NC` = n_individuals * n_chromosomes_used
+
+Each matrix in the list must have:
 
 - **Rows 1…M**: haplotypes (A/C/G/T or integer codes)
 - **Row M+1**: number of called sites
@@ -176,7 +185,7 @@ obs_list <- lapply(dip_ids, function(i) {
 res <- eSMC2(
   n   = 40,
   rho = 3.6e-8 / 6.95e-9,
-  obs_list,                 # <- 3rd positional arg (do not name)
+  obs_list,                 
   SF  = TRUE, Rho = FALSE, BoxP = c(3,3),
   NC  = length(obs_list)
 )
@@ -197,8 +206,8 @@ mats <- lapply(files, function(f) Get_real_data(dirname(f), M, basename(f), "\t"
 
 res <- eSMC2(
   n   = 40,
-  rho = (8.0e-8/6) / 4.33e-9,    # example from Dormancy (annual recomb / beta, then / mu)
-  mats,                           # 3rd positional arg
+  rho = (8.0e-8/6) / 4.33e-9,    # example from Dormancy (annual recomb / number of clonal + sexual cycles, then / mu)
+  mats,                           
   SB  = TRUE, SF = FALSE, Rho = FALSE,
   BoxP = c(3,3), BoxB = c(0.3,0.99),
   NC  = length(mats)
