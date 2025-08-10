@@ -148,8 +148,6 @@ When doing this, `NC` in the `eSMC2()` call should be:
 
 number of individuals × number of chromosomes per individual
 
-`NC` = n_individuals * n_chromosomes_used
-
 Each matrix in the list must have:
 
 - **Rows 1…M**: haplotypes (A/C/G/T or integer codes)
