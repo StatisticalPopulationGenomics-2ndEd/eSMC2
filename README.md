@@ -257,7 +257,6 @@ PopulationGenomicsChapter/
 │   ├── eSMC2‑Selfing/
 │   ├── teSMC‑Transition/
 │   └── Heterozygosity/
-├── eSMC2-Unphased-Diploids/
 ├── Dormancy/
 ├── SMBC/
 ├── SMCtheo/
