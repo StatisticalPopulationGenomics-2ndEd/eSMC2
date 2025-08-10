@@ -138,7 +138,7 @@ plot(time, log10(Ne_t), type = "s", log = "x",
 
 ---
 
-## Running with multiple unphased diploids (two input patterns)
+## 5 Running with multiple unphased diploids (two input patterns)
 
 `eSMC2` can take a **list of segregating matrices** as its third positional argument.  
 Each matrix must have:
@@ -212,7 +212,7 @@ Many analyses instead form **pseudo-diploids between individuals** (often requir
 
 **Links:** see [`Dormancy/`](../Dormancy/) and [`Selfing/eSMC2-Selfing/`](../Selfing/eSMC2-Selfing/) in this repo for full examples.
 
-## 5 Warnings & good practice
+## 6 Warnings & good practice
 
 | ⚠︎ Computational cost increases when … | ⚠︎ Accuracy decreases when … |
 |--------------------------------------|---------------------------|
@@ -224,7 +224,7 @@ Depending on the ecological parameters, the recombination rate can be undersetim
 
 ---
 
-## 6 Repository layout
+## 7 Repository layout
 
 ```text
 PopulationGenomicsChapter/
@@ -244,7 +244,7 @@ Each sub‑folder contains its own README plus runnable example.
 
 ---
 
-## 7 Citing this work
+## 8 Citing this work
 
 * Sellinger T. et al. (2020), *Inference of past demography, dormancy and self‑fertilization rates from whole genome sequence data.* **PLOS Genetics**.  
 * Sellinger T. et al. (2021), *Limits and convergence properties of the sequentially Markovian coalescent.* **Molecular Ecology Resources**.
@@ -254,7 +254,7 @@ Each sub‑folder contains its own README plus runnable example.
 
 ---
 
-## 8 Support
+## 9 Support
 For assistance or inquiries, please [email Lukas Metzger (lukas.metzger@tum.de)](mailto:lukas.metzger@tum.de) or [Miles Anderson (miles.anderson@tum.de)](mailto:miles.anderson@tum.de).
 
 _Last updated: 2025‑07‑25_
