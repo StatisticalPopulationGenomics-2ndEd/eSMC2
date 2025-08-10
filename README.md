@@ -84,7 +84,106 @@ msmc-tools).
 
 ---
 
-## 4 Plotting in eSMC2
+## 4 Quick run with phased haplotypes (one single `.mhs`)
+
+```r
+library(eSMC2)
+
+mhs_path <- "./CEU_regions.mhs"
+M        <- 20  # number of haplotypes (rows 1..M in the .mhs)
+
+# Returns a list: one matrix per chromosome/scaffold
+obs_chr <- Get_real_data(dirname(mhs_path), M, basename(mhs_path), "\t")
+
+res <- eSMC2(
+  n   = 40,
+  rho = 3.6e-8 / 6.95e-9,
+  obs_chr,                 # third positional arg = list of matrices
+  Rho = FALSE,
+  NC  = length(obs_chr)    # number of chromosomes/scaffolds
+)
+```
+
+---
+
+## 5 Multiple unphased diploids (two common input patterns)
+
+Treat each diploid as one chromosome: two pseudo-haploid rows + the two meta rows. Build a list with one matrix per diploid and pass that list as the third positional argument to `eSMC2()`.
+
+Set `NC = number_of_individuals × chromosomes_per_individual`.  
+
+Each matrix in the list must have:
+
+- **Rows 1…M**: haplotypes (A/C/G/T or integer codes)
+- **Row M+1**: number of called sites
+- **Row M+2**: genomic position (strictly increasing)
+
+You can feed `eSMC2` in two common ways:
+
+---
+
+### Pattern A — one combined `.mhs` with many individuals
+
+```r
+library(eSMC2)
+
+mhs_path <- "./CEU_regions.mhs"
+M_full   <- 20          # 10 diploids × 2
+dip_ids  <- 1:4         # choose diploids
+chr_keep <- 1           # choose chromosome/scaffold
+
+Os_chr <- Get_real_data(dirname(mhs_path), M_full, basename(mhs_path), "\t")
+M      <- nrow(Os_chr[[chr_keep]]) - 2L
+tail   <- (M+1L):(M+2L)
+
+# one matrix per diploid: hap1, hap2, meta1, meta2
+obs_list <- lapply(dip_ids, function(i) {
+  rows <- c(2*i-1L, 2*i, tail)
+  Oi   <- Os_chr[[chr_keep]][rows, , drop = FALSE]
+  mode(Oi) <- "character"   # keep A/C/G/T; use integer codes for speed if desired
+  Oi
+})
+
+res <- eSMC2(
+  n   = 40,
+  rho = 3.6e-8 / 6.95e-9,
+  obs_list,
+  SF  = TRUE, Rho = FALSE, BoxP = c(3,3),
+  NC  = length(obs_list)
+)
+```
+
+### Pattern B — one `.mhs` per individual
+
+```r
+library(eSMC2)
+
+files <- list.files("Dormancy/", pattern = "\\.multihetsep\\.txt$", full.names = TRUE)
+M     <- 2  # haplotypes per file
+
+mats <- lapply(files, function(f) Get_real_data(dirname(f), M, basename(f), "\t"))
+
+res <- eSMC2(
+  n   = 40,
+  rho = (8.0e-8/6) / 4.33e-9,    # example: annual recomb / (clonal+sexual cycles), then / mu
+  mats,
+  SB  = TRUE, SF = FALSE, Rho = FALSE,
+  BoxP = c(3,3), BoxB = c(0.3,0.99),
+  NC  = length(mats)
+)
+```
+`eSMC2` uses a composite-likelihood over “chromosomes”. For unphased diploids we treat each individual as one chromosome composed of two pseudo-haploid rows plus the two meta rows from the `.mhs`. Subsetting per individual gives the per-diploid matrices you pass in a list. This is analogous to how MSMC2 consume multiple chromosomes.
+
+**Selfers — quick note:**  
+In strong selfing species, within-individual heterozygosity is low, so a single diploid may carry few segregating sites.  
+`eSMC2` will run, but estimates can be noisy.  
+Many analyses instead form **pseudo-diploids between individuals** (often requires phasing) to boost signal. 
+
+See [`Dormancy/`](../Dormancy/) and [`Selfing/eSMC2-Selfing/`](../Selfing/eSMC2-Selfing/) in this repo for full examples.
+
+---
+
+## 6 Plotting in eSMC2
 
 `eSMC2()` works in coalescent units, so the times and population sizes it outputs are still in a “scaled” space.
 To plot the results in actual generations and diploid effective population
@@ -138,88 +237,7 @@ plot(time, log10(Ne_t), type = "s", log = "x",
 
 ---
 
-## 5 Running with multiple unphased diploids (two input patterns)
-
-`eSMC2` can handle **multiple unphased genomes** by exploiting its composite-likelihood framework:  
-each diploid individual is treated as **one chromosome**, represented internally as two pseudo-haploid rows plus the two meta-information rows from the `.mhs` file.  
-You subset the segregating matrix **per individual**, then pass the resulting list of per-individual matrices to `eSMC2()` as its **third positional argument**.  
-
-When doing this, `NC` in the `eSMC2()` call should be:  
-
-number of individuals × number of chromosomes per individual
-
-Each matrix in the list must have:
-
-- **Rows 1…M**: haplotypes (A/C/G/T or integer codes)
-- **Row M+1**: number of called sites
-- **Row M+2**: genomic position (strictly increasing)
-
-You can feed `eSMC2` in two common ways:
-
----
-
-### 1) One combined `.mhs` with many individuals (as in the Selfing tutorial)
-
-```r
-library(eSMC2)
-
-mhs_path <- "./CEU_regions.mhs"
-M_full   <- 20          # 10 diploids × 2
-dip_ids  <- 1:4         # pick 4 diploids
-chr_keep <- 1           # e.g. chromosome 1
-
-Os_chr <- Get_real_data(dirname(mhs_path), M_full, basename(mhs_path), "\t")
-M      <- nrow(Os_chr[[chr_keep]]) - 2L
-tail   <- (M+1L):(M+2L)
-
-# build one matrix per diploid: rows = hap1, hap2, meta1, meta2
-obs_list <- lapply(dip_ids, function(i) {
-  rows <- c(2*i-1L, 2*i, tail)
-  Oi   <- Os_chr[[chr_keep]][rows, , drop = FALSE]
-  mode(Oi) <- "character"   # keep A/C/G/T
-  Oi
-})
-
-res <- eSMC2(
-  n   = 40,
-  rho = 3.6e-8 / 6.95e-9,
-  obs_list,                 
-  SF  = TRUE, Rho = FALSE, BoxP = c(3,3),
-  NC  = length(obs_list)
-)
-```
-
-### 2) One `.mhs` per individual (as in the Dormancy tutorial)
-
-Each file already encodes alleles in an **allele-pair** column (e.g. `TA`, `AG`), and  
-`Get_real_data()` returns a ready-to-use matrix. No extra transformation needed:
-
-```r
-library(eSMC2)
-
-files <- list.files("Dormancy/", pattern = "\\.multihetsep\\.txt$", full.names = TRUE)
-M     <- 2        # haplotypes per file (adjust to your data)
-
-mats <- lapply(files, function(f) Get_real_data(dirname(f), M, basename(f), "\t"))
-
-res <- eSMC2(
-  n   = 40,
-  rho = (8.0e-8/6) / 4.33e-9,    # example from Dormancy (annual recomb / number of clonal + sexual cycles, then / mu)
-  mats,                           
-  SB  = TRUE, SF = FALSE, Rho = FALSE,
-  BoxP = c(3,3), BoxB = c(0.3,0.99),
-  NC  = length(mats)
-)
-```
-
-**Selfers — quick note:**  
-In strong selfing species, within-individual heterozygosity is low, so a single diploid may carry few segregating sites.  
-`eSMC2` will run, but estimates can be noisy.  
-Many analyses instead form **pseudo-diploids between individuals** (often requires phasing) to boost signal.  
-
-**Links:** see [`Dormancy/`](../Dormancy/) and [`Selfing/eSMC2-Selfing/`](../Selfing/eSMC2-Selfing/) in this repo for full examples.
-
-## 6 Warnings & good practice
+## 7 Warnings & good practice
 
 | ⚠︎ Computational cost increases when … | ⚠︎ Accuracy decreases when … |
 |--------------------------------------|---------------------------|
@@ -231,7 +249,7 @@ Depending on the ecological parameters, the recombination rate can be undersetim
 
 ---
 
-## 7 Repository layout
+## 8 Repository layout
 
 ```text
 PopulationGenomicsChapter/
@@ -251,7 +269,7 @@ Each sub‑folder contains its own README plus runnable example.
 
 ---
 
-## 8 Citing this work
+## 9 Citing this work
 
 * Sellinger T. et al. (2020), *Inference of past demography, dormancy and self‑fertilization rates from whole genome sequence data.* **PLOS Genetics**.  
 * Sellinger T. et al. (2021), *Limits and convergence properties of the sequentially Markovian coalescent.* **Molecular Ecology Resources**.
@@ -261,7 +279,7 @@ Each sub‑folder contains its own README plus runnable example.
 
 ---
 
-## 9 Support
+## 10 Support
 For assistance or inquiries, please [email Lukas Metzger (lukas.metzger@tum.de)](mailto:lukas.metzger@tum.de) or [Miles Anderson (miles.anderson@tum.de)](mailto:miles.anderson@tum.de).
 
 _Last updated: 2025‑07‑25_
