@@ -243,9 +243,9 @@ plot(time, log10(Ne_t), type = "s", log = "x",
 |--------------------------------------|---------------------------|
 | • > 1 chromosome in one analysis is used<br>• > 10 haplotypes are simultaneously analyzed<br>• > 60 hidden states are used | • < 30 hidden states are used<br>• sequences < 1 Mb<br>• < 1000 SNPs<br>• ρ ≫ θ per bp |
 
-Depending on the ecological parameters, the recombination rate can be undersetimated if, per base pair, the recombination rate is higher than the mutation rate.
+Depending on the ecological parameters, the recombination rate can be underestimated if, per base pair, the recombination rate is higher than the mutation rate.
 
-`eSMC2` **cannot disentangle selfing from seed‑banking**; therefore it is recommendet to avoid simultaneous estimation unless strong priors are available.
+`eSMC2` **cannot disentangle selfing from seed‑banking**; therefore it is recommended to avoid simultaneous estimation unless strong priors are available.
 
 ---
 
