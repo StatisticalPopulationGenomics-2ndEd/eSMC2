@@ -198,7 +198,7 @@ Each file already encodes alleles in an **allele-pair** column (e.g. `TA`, `AG`)
 library(eSMC2)
 
 files <- list.files("Dormancy/", pattern = "\\.multihetsep\\.txt$", full.names = TRUE)
-M     <- 6        # haplotypes per file (adjust to your data)
+M     <- 2        # haplotypes per file (adjust to your data)
 
 mats <- lapply(files, function(f) Get_real_data(dirname(f), M, basename(f), "\t"))
 
