@@ -151,7 +151,7 @@ You can feed `eSMC2` in two common ways:
 
 ---
 
-### 1) One combined `.mhs` with many individuals (from the Selfing tutorial)
+### 1) One combined `.mhs` with many individuals (as in the Selfing tutorial)
 
 ```r
 library(eSMC2)
