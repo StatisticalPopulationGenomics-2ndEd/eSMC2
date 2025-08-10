@@ -84,7 +84,7 @@ msmc-tools).
 
 ---
 
-## 4 Plotting in eSMC2
+## 4 Plotting in eSMC2
 
 `eSMC2()` works in coalescent units, so the times and population sizes it outputs are still in a “scaled” space.
 To plot the results in actual generations and diploid effective population
