@@ -1,0 +1,458 @@
+---
+title: "Demography with SMC_marker_theo (eSMC2)"
+author: "Popgen lab – TUM"
+date: "`r Sys.Date()`"
+output:
+  pdf_document:
+    toc: true
+    number_sections: true
+    latex_engine: xelatex
+  html_document:
+    toc: true
+    toc_float: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+set.seed(42)
+
+# Core packages used by SMC_marker_theo pipelines
+pkgs <- c(
+  "MASS","readr","rlist","Matrix","expm","BB","parallel",
+  "combinat","eSMC2"
+)
+for (p in pkgs) {
+  suppressPackageStartupMessages(library(p, character.only = TRUE))
+}
+```
+
+# Introduction
+
+This tutorial shows how to infer past demography with
+`SMC_marker_theo`, the extension of **eSMC2** that combines
+segregating sites with one or more **genome‑wide marker tracks** (e.g., presence/absence states, methylation islands, repeats). Each marker has its own **transition rate** along the genome, and the HMM uses these signals jointly to improve inference.
+
+We reproduce the structure of the dormancy tutorial but swap the
+life‑history focus for **marker‑aware demography**. We run three scenarios:
+
+1. **1 marker** with a known transition rate.  
+2. **2 markers** with both rates known.  
+3. **2 markers** when the second rate is **unknown** and estimated via `Estimate_marker_rate()`.
+
+> **What is a "marker" here?** Think of a discrete track along the genome
+> with a small number of states (e.g., A/B), whose state can change along
+> the chromosome with some per‑bp rate `μ_marker`. The states themselves
+> are observed (from an annotation or experiment) and passed to the HMM
+> alongside the SNPs.
+
+---
+
+# Quick start
+
+**Pipeline:**
+
+1. Load your multi‑het‑sep data (SNPs) and the marker track(s)
+   with `Get_real_data()` (or your own importer).
+2. If a marker’s rate is unknown, estimate it with
+   `Estimate_marker_rate()`.
+3. Fit demography with `SMC_marker_theo()`.
+4. Visualise \\(N_e(t)\\) and compare scenarios.
+
+---
+
+# Parameters
+
+These control **what** we run (number of markers, states, rates) and the
+**HMM grid/priors**.
+
+```{r params}
+##############################
+# Experiment design
+##############################
+nsim            <- 1                 # number of datasets to run (for CSV writing)
+Nb_marker       <- 2                 # run 1 or 2 marker channels
+nb_state_marker <- list(2, 2)        # states for each marker (e.g., 0/1)
+
+# Marker transition rates per bp.
+# If a rate is unknown, set it to NA (we estimate it in the full run chunk).
+mu_marker <- list(1e-8, 1e-4)        # Marker 1, Marker 2 (example values)
+
+# Which marker is “dominant” when building windows/blocks internally
+# for the rate estimation step. Usually pick the most reliable track.
+dominant_marker <- 1L
+
+# IMPORTANT: some versions of SMC_marker_theo reference a global `marker`.
+# Define it explicitly before calling the function.
+marker <- dominant_marker
+
+##############################
+# HMM + optimisation knobs
+##############################
+nStates          <- 40               # hidden states in time grid
+rho_over_theta   <- 1                # prior r/μ for recombination vs mutation
+SB <- FALSE                          # infer β (germination)? not in this tutorial
+SF <- FALSE                          # infer σ (selfing)?    not in this tutorial
+ER <- TRUE                           # enable error-robust mode (recommended)
+
+# Search boxes / priors
+BoxP <- c(3, 3)                      # population size bounds (log10 scale)
+BoxB <- c(0.05, 1)                   # β bounds (unused if SB=FALSE)
+Boxr <- c(1, 1)                      # ρ bounds  (keep fixed here)
+Boxs <- c(0, 0.99)                   # σ bounds  (unused if SF=FALSE)
+
+# Rate-estimation bounds for unknown marker (powers of ten)
+# Interpreted by Estimate_marker_rate internally.
+BoxMarker <- c(2, 8)                 # explore ~ 10^-8 … 10^-2 per bp
+window_scaling <- c(1, 0)            # use marker 1 windows only in this example
+```
+
+---
+
+# Demography (for illustration)
+
+To have a known target to compare with, we sketch a simple
+**bottleneck** between 500 and 5,000 generations (in real generations):
+
+```{r truth}
+Pop      <- 1e4       # baseline effective size
+strength <- 10        # 10× reduction during the bottleneck
+x_gen    <- c(seq(0, 1e3, 1), seq(1001, 1e5, 10), seq(1e5+1, 1e7, 1e3))
+
+Pop_size <- numeric()
+for (t in x_gen) {
+  t4Ne <- t / (4 * Pop)
+  Pop_t <- if (t4Ne <= 500/(4*Pop)) Pop else if (t4Ne <= 5000/(4*Pop)) Pop/strength else Pop
+  Pop_size <- c(Pop_size, Pop_t)
+}
+```
+
+---
+
+# Loading input
+
+Your files are named like  
+`Tutorial_6_A_marker_<Nb_marker>_theo_x<x>.txt` (e.g., `…_1_theo_x1.txt`, `…_2_theo_x1.txt`) and are located in a single folder. Each file produced for this tutorial encodes `M` haplotypes plus two footer rows: row `M+1` = number of confidently called sites between columns; `M+2` = genomic positions of those columns. Marker channels are not extra rows. They are already integrated in the column stream (hence the “2-marker” file has more columns than the 1-marker file). We always subset rows `{1:H, M+1, M+2}`.
+
+## 1) Point to your data and sanity‑check (shown only)
+
+```{r load_paths, eval=FALSE, echo=TRUE}
+# Folder holding Tutorial_6_A_marker_1_theo_x1.txt etc.
+base_dir <- "./"      # <- change this if your files live elsewhere
+M        <- 10        # number of haplotypes *stored* per file before marker rows
+select_rows <- c(1:6, 11, 12)   # first 6 haplotypes + (up to) 2 marker rows
+
+# Quick existence check (won’t error if missing; just shows you)
+need <- file.path(base_dir, sprintf("Tutorial_6_A_marker_%d_theo_x1.txt", c(1,2)))
+data.frame(file = need, exists = file.exists(need))
+```
+
+## 2) Loader that mirrors the working script (shown, not executed)
+
+We simulated several datasets under a simple bottleneck (500–5,000 generations ago) and saved them as space/tab–delimited multihetsep-style files.
+Each file name encodes how many marker channels were integrated into the observation stream:
+
+- `Tutorial_6_A_marker_1_theo_x<i>.txt` → 1 marker channel
+- `Tutorial_6_A_marker_2_theo_x<i>.txt` → 2 marker channels
+
+Inside each file there are M haplotype rows followed by two footer rows:
+row `M+1` = number of confidently called sites between successive columns,
+row `M+2` = genomic positions of those columns.
+Markers are not extra rows—they are already woven into the columns (the 2-marker file simply has more columns).
+The helper below loads the file for a given number of markers (`Nb_marker ∈ {1,2}`) and replicate index `x`.
+
+```{r load_input_getO, eval=FALSE}
+# Build the observation matrix O exactly like in the working script:
+# - Read with Get_real_data(base_dir, M, file = ...)
+
+get_O <- function(Nb_marker, x = 1) {
+  f <- file.path(base_dir, sprintf("Tutorial_6_A_marker_%d_theo_x%d.txt", Nb_marker, x))
+  if (!file.exists(f)) stop("Missing file: ", f)
+  as.matrix(
+    Get_real_data(
+      path = base_dir,   # same as your script (no explicit delimiter needed)
+      M    = M,
+      file = basename(f)
+    )
+  )[select_rows, ]
+}
+
+# Examples (not executed here):
+Os_1marker <- get_O(1, x = 1)   # 6 haplotypes + (distances, positions); 1-marker in columns
+Os_2marker <- get_O(2, x = 1)   # 6 haplotypes + (distances, positions); 2-markers in columns
+```
+
+---
+
+We now look into one of the two-marker files to see how the input looks after loading.
+With `M=10` stored haplotypes and `H=6` kept here, the resulting matrix has 8 rows:
+
+Rows `1–6` = the `H` haplotypes at segregating columns. The letters come from an alphabet like `{A,B,C,D}` (internal state encoding used by eSMC2). In these simulations, the two binary marker channels are encoded by two disjoint letter pairs (e.g., `{A,B}` for marker 1 and `{C,D}` for marker 2). You’ll see runs of columns dominated by one pair or the other, reflecting stretches where a given marker is in state `0/1` and occasionally switches.
+Row 7 = number of confidently called sites between successive segregating columns (MSMC/ multihetsep “distances” line).
+Row 8 = genomic positions of those columns (monotonically increasing).
+Below we print only a small slice (first 60 columns) so you can visually confirm: haplotype letters in rows `1–6`, then the distances and positions in rows `7–8`.
+
+```{r inspect_Os2, echo=TRUE, message=TRUE}
+# Show a compact preview of the 2-marker input
+options(readr.show_col_types = FALSE)
+
+inspect_base_dir <- "./"
+M_inspect <- 10L
+select_rows <- c(1:6, 11, 12)
+
+f2 <- file.path(inspect_base_dir, "Tutorial_6_A_marker_2_theo_x1.txt")
+if (file.exists(f2)) {
+  Os2_demo <- as.matrix(Get_real_data(path = dirname(f2), M = M_inspect, file = basename(f2)))
+  Os2_demo <- Os2_demo[select_rows, , drop = FALSE]
+  cat("Os_2 dims:", paste(dim(Os2_demo), collapse = " x "), "\n\n")
+
+  # Small preview (first 60 columns)
+  k <- min(60, ncol(Os2_demo))
+  prev <- Os2_demo[1:8, 1:k, drop = FALSE]
+
+  # Print as characters so letters/numbers are visible as-is
+  prev_char <- matrix(as.character(prev), nrow = nrow(prev), ncol = ncol(prev),
+                      dimnames = list(paste0("row", 1:nrow(prev)),
+                                      paste0("c", 1:ncol(prev))))
+  print(noquote(prev_char))
+
+  # Tiny legend: per-row alphabet in this preview (helps spot letter pairs vs numeric rows)
+  alph <- sapply(1:nrow(prev_char), function(i) paste(sort(unique(prev_char[i, ])), collapse = ""))
+  legend_df <- data.frame(
+    row   = paste0("row", 1:8),
+    role  = c(rep("haplotype (letters)", 6), "distances", "positions"),
+    alphabet_in_preview = alph,
+    row.names = NULL
+  )
+  cat("\nRow roles & alphabets in the preview:\n")
+  print(legend_df, row.names = FALSE)
+} else {
+  cat("File not found:", f2, "\n(Set 'inspect_base_dir' accordingly.)\n")
+}
+```
+
+---
+
+# How to run `SMC_marker_theo`
+
+We now fit the HMM in three standard scenarios.
+All chunks below are `eval=FALSE` (so knitting stays fast); run them interactively when you’re ready.
+
+- What is `O` here? It’s the observation matrix you loaded above (e.g. `Os_1marker` or `Os_2marker`). Rows `1–H` are haplotypes; rows 7–8 (in our selection) are the MSMC “distances” and “positions” lines. In our simulations, the two marker channels are encoded by disjoint letter pairs in the haplotype rows (e.g. `A/B` for channel 1, `C/D` for channel 2). You don’t need to split them yourself; you just tell the model how many channels there are (Nb_marker) and what their state spaces are (`nb_state_marker`).
+
+- Marker parameters: `Nb_marker` = number of channels (1 or 2 here). 
+`nb_state_marker` = states in each channel (binary → `list(2L, 2L)`). 
+`mu_marker` = per-bp transition rate per channel. If a rate is unknown, put NA and estimate it with `Estimate_marker_rate()` first.
+
+- What we keep fixed in this tutorial:
+recombination prior (`rho=1`, with `Boxr=c(1,1)`), selfing (`SF=FALSE`), dormancy (`SB=FALSE`), and we use error-robust mode (`ER=TRUE`).
+The time grid has `n=40` states and we allow up to `maxit=20` EM/BW iterations.
+
+
+> **Scenario 1 — One marker, known rate.**
+> We use a single marker channel (binary) with a known transition rate (here 1e-8). The HMM is fitted to Os_1marker with Nb_marker=1 and nb_state_marker=list(2). Everything else (recombination, selfing, dormancy) is held fixed.
+
+```{r smc_one_marker_known, eval=FALSE}
+# One marker, known rate
+mu_list_1 <- list(1e-8)
+nb_state_marker_1 <- list(2)
+
+res_1 <- SMC_marker_theo(
+  n = 40,                    # HMM time states (grid resolution)
+  rho = 1,                   # prior r/mu = rho/theta
+  O = Os_1marker,            # observation matrix (6 haps + 1 marker row)
+  mu_marker = mu_list_1,     # marker transition rate(s) per bp
+  Nb_marker = 1,             # number of marker channels
+  nb_state_marker = nb_state_marker_1,  # states per marker (2)
+  Marker_supperposition = FALSE, # markers overlap policy (keep FALSE here)
+  maxit = 20,                # EM/BW iterations
+  BoxB = c(0.05, 1),         # search bounds for beta (unused because SB=FALSE)
+  BoxP = c(3, 3),            # Ne bounds on log10 scale (search box for Xi)
+  Boxr = c(1, 1),            # rho bounds (fixes rho if min=max)
+  Boxs = c(0, 0.99),         # selfing bounds (unused because SF=FALSE)
+  pop = FALSE,               # don’t infer population labels across scaffolds
+  SB = FALSE,                # don’t infer beta (germination) here
+  SF = FALSE,                # don’t infer sigma (selfing) here
+  ER = TRUE,                 # error-robust mode
+  NC = 1,                    # threads
+  mu_b = 1,                  # base mutation rate scaling inside model
+  sigma = 0,                 # fixed selfing rate
+  beta = 1,                  # fixed germination prob (no dormancy)
+  dominant_marker = 1        # which marker defines internal windows (only 1 here)
+)
+```
+
+> **Scenario 2 — Two markers, both rates known.**
+> We now use two binary channels. The first element of `mu_marker` corresponds to channel 1 (e.g. A/B), the second to channel 2 (e.g. C/D). We pass both rates explicitly and fit the model to `Os_2marker`.
+
+```{r smc_two_markers_known, eval=FALSE}
+# Two markers, both rates known
+mu_list_2 <- list(1e-8, 1e-4)
+nb_state_marker_2 <- list(2, 2)
+
+res_2_known <- SMC_marker_theo(
+  n = 40,
+  rho = 1,
+  O = Os_2marker,                  # (6 haps + 2 marker rows)
+  mu_marker = mu_list_2,
+  Nb_marker = 2,
+  nb_state_marker = nb_state_marker_2,
+  Marker_supperposition = FALSE,
+  maxit = 20,
+  BoxB = c(0.05, 1),
+  BoxP = c(3, 3),
+  Boxr = c(1, 1),
+  Boxs = c(0, 0.99),
+  pop = FALSE, SB = FALSE, SF = FALSE, ER = TRUE, NC = 1,
+  mu_b = 1, sigma = 0, beta = 1,
+  dominant_marker = 1
+)
+```
+
+>**Scenario 3 — Two markers, rate of channel 2 unknown.**
+>When a marker’s transition rate is unknown, set it to `NA` and estimate it with `Estimate_marker_rate()`.
+The search range is controlled by `BoxMarker=c(2,8)`, meaning the algorithm scans ≈10−8 to 10−2 per bp in log-space. The dominant_marker and window_scaling options control which channel drives the windowing used during rate estimation (here we give full weight to channel 1). We then plug the estimated rate back into `SMC_marker_theo()`.
+
+```{r estimate_marker_rate_and_run, eval=FALSE}
+# Two markers, second rate unknown -> estimate, then run
+mu_unknown <- list(1e-8, NA)
+nb_state_marker_2 <- list(2, 2)
+
+est <- Estimate_marker_rate(
+  n = 40,
+  rho = 1,
+  O = Os_2marker,
+  mu_marker = mu_unknown,          # NA for the unknown rate
+  Nb_marker = 2,
+  nb_state_marker = nb_state_marker_2,
+  Marker_supperposition = FALSE,
+  BoxMarker = c(2, 8),            # search 10^-8 ... 10^-2 for the unknown rate
+  NC = 1,
+  mu_b = 1, sigma = 0, beta = 1,
+  Big_Window = FALSE,             # windowing strategy
+  position_removed = NA,          # keep all positions
+  dominant_marker = 1,            # windows guided by marker 1
+  window_scaling = c(1, 0)        # weight windows by marker 1 only
+)
+mu_hat <- est$mu_marker     # list( known_rate, estimated_rate )
+
+res_2_unknown <- SMC_marker_theo(
+  n = 40,
+  rho = 1,
+  O = Os_2marker,
+  mu_marker = mu_hat,             # use estimated rate for marker 2
+  Nb_marker = 2,
+  nb_state_marker = nb_state_marker_2,
+  Marker_supperposition = FALSE,
+  maxit = 20,
+  BoxB = c(0.05, 1),
+  BoxP = c(3, 3),
+  Boxr = c(1, 1),
+  Boxs = c(0, 0.99),
+  pop = FALSE, SB = FALSE, SF = FALSE, ER = TRUE, NC = 1,
+  mu_b = 1, sigma = 0, beta = 1,
+  dominant_marker = 1
+)
+```
+
+Tip: After `Estimate_marker_rate()`, take a quick look at str(`mu_hat`) (or just print it) to confirm which channel got estimated and whether the magnitude makes biological sense. If runtime is long, try a coarser grid (`n=30`) or fewer haplotypes first, then scale up.
+
+---
+
+# Load precomputed outputs and plot
+
+The code below reads the CSVs written by our separate run and plots the demography curves.  
+**Reading the plot:** the coloured step curves are the inferred \( \log_{10} N_e(t) \) for the three scenarios (one marker, two known, two with an estimated rate). The black line is the illustrative “truth” used in the simulation (a bottleneck). If the method works well, curves with more information (two markers, known rates) should track the black line more closely, especially near the bottleneck. Beneath the legend we also print the mean inferred \( \rho/\mu \) for each scenario; these should be broadly comparable when settings are consistent.
+
+
+```{r plotting}
+# Where the CSVs live (use "." if they are next to this Rmd)
+csv_dir <- "./"
+
+# Helper to read matrices and drop a leading row-index column if present
+read_mat <- function(path) {
+  df <- read.csv(path, check.names = FALSE)
+  if (ncol(df) > 0) {
+    is_index_col <- is.numeric(df[[1]]) && identical(df[[1]], seq_len(nrow(df)))
+    if (is_index_col) df <- df[, -1, drop = FALSE]
+  }
+  as.matrix(df)
+}
+
+mat_save_p <- read_mat(file.path(csv_dir, "Tutorial_6_A_mat_save_p_real.csv"))  # log10 Ne(t)
+mat_save_t <- read_mat(file.path(csv_dir, "Tutorial_6_A_mat_save_t_real.csv"))  # time (generations)
+mat_save_r <- suppressWarnings(read_mat(file.path(csv_dir, "Tutorial_6_A_mat_save_r_real.csv")))  # mean rho/mu
+
+stopifnot(nrow(mat_save_p) == nrow(mat_save_t))
+
+cols   <- c("red","green","blue")
+labels <- c("Nb marker:1", "Nb marker:2&known", "Nb marker:2&unknown")
+
+plot(c(10, 1e5), c(1, 1), type = "n", log = "x",
+     ylim = c(2, 6), xlab = "Generations ago",
+     ylab = "population size (log10)")
+
+for (i in seq_len(nrow(mat_save_p))) {
+  lines(mat_save_t[i, ], mat_save_p[i, ], type = "s", col = cols[i])
+}
+
+# Overlay illustrative truth from the earlier chunk
+lines(x_gen, log10(Pop_size), type = "s", col = "black")
+
+legend("topright", legend = labels, col = cols, lty = 1,
+       cex = 0.85, x.intersp = 0.5, y.intersp = 0.8)
+
+if (length(mat_save_r)) {
+  cat(sprintf("\nmean(rho/mu): 1-marker = %.3f, 2-marker (known) = %.3f, 2-marker (unknown) = %.3f\n",
+              mat_save_r[1], mat_save_r[2], mat_save_r[3]))
+}
+```
+
+---
+
+# Key arguments (what they do here)
+
+| Argument | Meaning in this tutorial |
+|---|---|
+| `n` | Number of hidden time states (granularity of the grid). |
+| `rho` | Prior on \\(\\rho/\\theta = r/\\mu\\). We keep it fixed (1) here. |
+| `O` | Observation matrix from `Get_real_data()` (SNPs + marker channels). |
+| `mu_marker` | List of per‑bp transition rates for each marker; use `NA` to estimate. |
+| `Nb_marker` | How many marker channels are used (1 or 2 here). |
+| `nb_state_marker` | Number of states for each marker (e.g., 2 for binary). |
+| `Marker_supperposition` | Whether different markers can overlap at the same positions. We keep `FALSE`. |
+| `dominant_marker` | Index of the marker to use for scaling. |
+| `SB`, `SF`, `ER` | Infer germination/selfing and enable error‑robust mode. Only `ER=TRUE` here. |
+| `BoxP`, `BoxB`, `Boxr`, `Boxs` | Search bounds; we keep `ρ` and `σ` fixed by setting tight boxes or flags. |
+| `BoxMarker` (in `Estimate_marker_rate`) | Search range for unknown marker rate(s), in powers of ten. |
+
+---
+
+# Returned values (what to look at)
+
+| Element | Description |
+|---|---|
+| `Xi` | Relative \\(N_e\\) per time state (up to a scaling). |
+| `Tc` | Time grid (coalescent units). Multiply by `res$Ne` to get generations. |
+| `Ne` | Scaling factor to convert coalescent units to generations. |
+| `rho`, `mu` | Inferred recombination & mutation (per‑bp) used internally. |
+| `LH` | Final log‑likelihood at the solution. |
+
+> For plotting, we used `time = Tc * Ne` and `Ne_t = Xi * 0.5 * Ne` as in the dormancy tutorial (diploid correction).
+
+---
+
+# Troubleshooting & tips
+
+- **No Convergence?** Increase `maxit`, try a slightly coarser `n`,
+  or enable a likelihood polishing step if provided in your version.
+- **Marker rate hard to estimate?** Widen `BoxMarker`, switch
+  `Big_Window = TRUE`, and adjust `window_scaling` so the more reliable
+  track drives the windows.
+- **Runtime** scales with the number of haplotypes, genome length, and `n`.
+  Start small, then scale up.
+
+---
+
+# References
+
+- Sellinger T. *et al.* (2024) Improved inference of population histories by integrating genomic and epigenomic data. – *Elife*
