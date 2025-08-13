@@ -1,0 +1,470 @@
+---
+title: "Demography with SMCm (eSMC2 + methylation)"
+author: "Popgen lab – TUM"
+date: "`r Sys.Date()`"
+output:
+  pdf_document:
+    toc: true
+    number_sections: true
+    latex_engine: xelatex
+  html_document:
+    toc: true
+    toc_float: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+set.seed(42)
+
+# Core packages for SMCm pipelines
+pkgs <- c(
+  "MASS","readr","rlist","expm","BB","parallel",
+  "combinat","GenomicRanges","data.table","eSMC2"
+)
+for (p in pkgs) {
+  suppressPackageStartupMessages(library(p, character.only = TRUE))
+}
+```
+
+# Introduction
+
+**SMCm** extends **eSMC2** to jointly use segregating sites **and** DNA methylation information. It models methylation **at sites** (fast switching `M↔U`) and/or **at regions** (blocks with their own `M_reg↔U_reg` switching). You choose which components to activate via `Region`:
+
+- `FALSE` → **site-level** methylation only
+- `2`     → **region-level** methylation only
+- `TRUE`  → **both** site- and region-level
+
+We reproduce Thibaut Sellinger’s tutorial structure and run all three variants, plus a plain **eSMC2** baseline (methylation ignored), on 5 Arabidopsis scaffolds.
+
+---
+
+# Build `Input_Tutorial_7_D*.txt` from VCF + methylome
+
+This section comes **first** so readers see how the MSMC-style input is generated. It mirrors Sellinger’s preprocessing and is **set to `eval=FALSE`** so you can knit the document even if you don’t have the raw files. Run interactively once you have them.
+
+**What you need**
+
+- SNP VCFs named like `intersection_<ID>.vcf`
+- Methylome tracks named like `methylome_<ID>.txt`
+- An optional BED with gene coordinates (here `TAIR10_genes.bed`)
+
+Replace the example IDs with your own. The code checks file existence and explains what it’s doing at each step.
+
+```{r build_inputs_front, eval=FALSE}
+# ---- Configure your inputs ----
+base_dir <- "~/Documents/eSMC2_tutorial/Tutorial_7(SMCm)" # folder with raw files
+setwd(base_dir)
+
+# Example sample IDs (replace with yours)
+sample_ids <- c(9783,9794,9808,9809,9810,9811,9812,9816,9813,9814)
+file_SNP         <- paste0("intersection_", sample_ids, ".vcf")
+file_methylation <- paste0("methylome_",    sample_ids, ".txt")
+
+bed_path <- "TAIR10_genes.bed"   # set to NA if you don’t want gene filtering
+
+# ---- Load & merge methylation with SNPs (eSMC2 helpers) ----
+# Returns a list [[1]] of per-scaffold matrices with haplotypes + aux rows
+Os_list <- Get_real_methylation_data(file_SNP, file_methylation, hap = TRUE)[[1]]
+
+# Number of haplotypes to keep per scaffold in the output files
+M <- 10L
+
+# ---- Optional: restrict to genes on the + strand (as in the original script) ----
+if (!is.na(bed_path) && file.exists(bed_path)) {
+  genes_all <- data.table::fread(bed_path)
+} else {
+  genes_all <- NULL
+}
+
+for (chr in seq_along(Os_list)) {
+  message("Processing scaffold ", chr)
+
+  # 1) Recode provisional letters: U→P, M→O (per haplotype)
+  for (kk in 1:M) {
+    pos_U <- which(Os_list[[chr]][kk,] == "U"); if (length(pos_U)) Os_list[[chr]][kk, pos_U] <- "P"
+    pos_M <- which(Os_list[[chr]][kk,] == "M"); if (length(pos_M)) Os_list[[chr]][kk, pos_M] <- "O"
+  }
+
+  # 2) Define positions-of-interest from genes (optional)
+  if (!is.null(genes_all)) {
+    genes <- subset(genes_all, V1 == chr & V6 == "+")
+    gene_pos <- if (nrow(genes)) unlist(mapply(`:`, genes$V2, genes$V3)) else integer()
+    pos_m <- which(as.integer(Os_list[[chr]][nrow(Os_list[[chr]]), ]) %in% gene_pos)
+  } else {
+    pos_m <- seq_len(ncol(Os_list[[chr]]))
+  }
+
+  # 3) Within the positions-of-interest: O→M and P→D (per haplotype)
+  for (kk in 1:M) {
+    pos_o <- which(Os_list[[chr]][kk,] == "O")
+    pos_p <- which(Os_list[[chr]][kk,] == "P")
+    pos_mm <- intersect(pos_o, pos_m); if (length(pos_mm)) Os_list[[chr]][kk, pos_mm] <- "M"
+    pos_md <- intersect(pos_p, pos_m); if (length(pos_md)) Os_list[[chr]][kk, pos_md] <- "D"
+    # Collapse any remaining O/P to C
+    pos_O <- which(Os_list[[chr]][kk,] == "O"); if (length(pos_O)) Os_list[[chr]][kk, pos_O] <- "C"
+    pos_P <- which(Os_list[[chr]][kk,] == "P"); if (length(pos_P)) Os_list[[chr]][kk, pos_P] <- "C"
+  }
+
+  # 4) Drop columns monomorphic across the kept haplotypes & compute distances row
+  for (nucl in c("A","T","C","G")) {
+    rm_pos <- NULL
+    for (m in 1:M) {
+      pos <- which(Os_list[[chr]][m,] %in% nucl)
+      rm_pos <- if (is.null(rm_pos)) pos else intersect(rm_pos, pos)
+      if (m == M && length(rm_pos)) Os_list[[chr]] <- Os_list[[chr]][, -rm_pos]
+    }
+    Os_list[[chr]][(M+1), ] <- as.numeric(Os_list[[chr]][(M+2), ]) - 
+      c(1, as.numeric(Os_list[[chr]][(M+2), -ncol(Os_list[[chr]])]))
+  }
+
+  # 5) Write MSMC2-style input file for this scaffold
+  out_prefix <- paste0("Input_Tutorial_7_D", chr)
+  create_realinput_meth_msmc2(Os_list[[chr]], out_prefix)
+}
+
+# After running, you should see files like: Input_Tutorial_7_D1.txt, ..., D5.txt
+```
+
+**What the recoding does**
+
+- Temporary letters `U` and `M` are first mapped to `P` and `O` (placeholders) per haplotype.
+- Within gene coordinates (or all sites if no BED), `O→M` and `P→D`, marking **methylated (M)** and **demethylated (D)** states.
+- Any leftover `O/P` becomes `C` (generic non-marker symbol) so downstream tools see only `M/D/C` plus the usual SNP letters in other columns.
+- Columns that are identical across all `M` haplotypes are dropped; the distances row `(M+1)` is recomputed from the positions row `(M+2)`.
+
+> If you don’t have the raw files yet, **skip running** this chunk; the rest of the tutorial loads existing `Input_Tutorial_7_D*.txt` if present.
+
+---
+
+
+# Quick start
+
+**Pipeline overview**
+
+1. Prepare the observation matrix `O` from your SNPs+methylation files.
+2. Pick methylation rates (per-bp per 2Ne) or fix them using known values.
+3. Run `SMCm()` in the three modes (site / region / both) and compare to `eSMC2()`.
+4. Plot \(N_e(t)\) and save CSVs for downstream figures.
+
+> **Tip.** If you already have `Input_Tutorial_7_D<CHR>.txt` files, you can start directly from the **Loading input** section below. The **Appendix** shows how they were created from VCF + methylome.
+
+---
+
+# Parameters
+
+These control the rates, HMM grid and bounds. Adjust paths for your machine.
+
+```{r params}
+##############################
+# Paths and data selection
+##############################
+base_dir <- "./"                 # folder containing Input_Tutorial_7_D<CHR>.txt
+CHR      <- 1:5                   # chromosomes/scaffolds to run
+
+# In the original tutorial each file stores M=10 haplotypes; we keep H rows.
+M_file   <- 10L                   # haplotypes stored in file
+H_keep   <- 2L                    # how many haplotypes to keep (fast ≈ 2–4)
+rows_keep <- c(seq_len(H_keep), M_file + 1L, M_file + 2L)  # H haplotypes + distances + positions
+
+##############################
+# Mutation & recombination
+##############################
+mu <- 6.95e-9                     # per-bp mutation rate (used for scaling)
+r  <- 3.6e-8                      # per-bp recombination rate
+rho <- r / mu                     # prior r/mu
+
+##############################
+# Methylation rates (per bp per 2Ne)
+##############################
+# Empirical rates used in Sellinger’s example
+rate_m_site <- 3.48e-4            # site methylation
+rate_d_site <- 1.47e-3            # site demethylation
+rate_m_reg  <- 1.60e-4            # region methylation
+rate_d_reg  <- 9.50e-4            # region demethylation
+
+# SMCm expects log10 magnitudes (absolute) for the initial values
+meth_site    <- c(abs(log10(rate_m_site)), abs(log10(rate_d_site)))
+meth_region  <- c(abs(log10(rate_m_reg)),  abs(log10(rate_d_reg)))
+
+##############################
+# HMM + optimisation knobs
+##############################
+nStates <- 40                     # hidden time states
+er_mode <- TRUE                   # error-robust mode (recommended)
+maxit   <- 20                     # BW/EM iterations
+
+# Search boxes / priors
+BoxP <- c(3, 3)                   # Ne bounds (log10 scale)
+BoxB <- c(0.05, 1)                # germination (unused when SB=FALSE)
+Boxr <- c(1, 1)                   # recombination bounds (fix around prior)
+Boxs <- c(0, 0.99)                # selfing bounds (we keep SF=TRUE but fixed by sigma)
+
+# Fix methylation rates around given values by using tight boxes
+BoxM <- c(1, 1)                   # bounds for site methylation rate  (log10 span)
+BoxU <- c(1, 1)                   # bounds for site demethylation rate (log10 span)
+
+# Region-model windowing
+window_min  <- 100                # minimum length for a methylated region
+nb_site_min <- 4                  # minimum sites per region block
+
+# Population-size tying across time states (as in Sellinger’s code)
+pop_vect <- c(4, 4, rep(2, 16))   # length must sum to nStates
+stopifnot(sum(pop_vect) == nStates)
+
+# Initial life-history parameters (kept fixed here)
+SB <- FALSE; SF <- TRUE; ER <- er_mode
+sigma0 <- 0.9                     # initial selfing (estimated only if SF=TRUE and Boxs non-trivial)
+beta0  <- 1                       # initial germination (SB=FALSE → fixed)
+mu_b   <- 1                       # seed-bank vs sexual-event mutation ratio
+Big_Window <- 4                   # MSMC2-style large time windows
+NC <- 1                           # threads
+```
+
+---
+
+# Loading input
+
+Each scaffold is located in a text file named `Input_Tutorial_7_D<CHR>.txt` in `base_dir`.
+We load it with `Get_real_data()` and keep `H` haplotypes plus the last two rows (MSMC distances and positions).
+
+```{r load_input}
+get_O <- function(chr, base_dir, rows_keep, M_file) {
+  f <- file.path(base_dir, sprintf("Input_Tutorial_7_D%d.txt", chr))
+  if (!file.exists(f)) stop("Missing file: ", f)
+  as.matrix(Get_real_data(path = base_dir, M = M_file, file = basename(f)))[rows_keep, , drop = FALSE]
+}
+
+# quick existence report
+need <- file.path(base_dir, sprintf("Input_Tutorial_7_D%d.txt", CHR))
+data.frame(file = need, exists = file.exists(need))
+```
+
+---
+
+# Run SMCm (three variants) + eSMC2 baseline
+
+For each scaffold, we run:
+
+1. **SMCm-site**: site-level methylation only (`Region = FALSE`).
+2. **SMCm-region**: region-level only (`Region = 2`).
+3. **SMCm-both**: site + region (`Region = TRUE`).
+4. **eSMC2**: plain model after collapsing methylation letters into `C` (no methylation info).
+
+```{r run_smcm, eval=FALSE}
+results_site   <- vector("list", length(CHR))
+results_region <- vector("list", length(CHR))
+results_both   <- vector("list", length(CHR))
+results_esmc2  <- vector("list", length(CHR))
+
+# collectors for plotting/saving
+mat_save_p <- matrix(NA_real_, nrow = 4*length(CHR), ncol = nStates) # log10 Ne(t)
+mat_save_t <- matrix(NA_real_, nrow = 4*length(CHR), ncol = nStates) # generations
+a_save_sig <- numeric(4*length(CHR))                                  # sigma per run
+
+row_id <- 0
+for (i in seq_along(CHR)) {
+  chr <- CHR[i]
+  O   <- get_O(chr, base_dir, rows_keep, M_file)
+
+  # 1) SMCm: site-level only
+  res_site <- SMCm(
+    n = nStates, rho = rho, O = O,
+    methylation = meth_site, region_methylation = meth_region,
+    BoxM = BoxM, BoxU = BoxU,
+    mu_r = mu, maxit = maxit,
+    BoxB = BoxB, BoxP = BoxP, Boxr = Boxr, Boxs = Boxs,
+    pop = FALSE, SB = SB, SF = SF, ER = ER, BW = FALSE,
+    NC = NC, mu_b = mu_b, sigma = sigma0, beta = beta0,
+    Big_Window = Big_Window, LH_opt = FALSE,
+    Region = FALSE,                       # <-- site only
+    pop_vect = pop_vect
+  )
+  results_site[[i]] <- res_site
+
+  # 2) SMCm: region-level only
+  res_region <- SMCm(
+    n = nStates, rho = rho, O = O,
+    methylation = meth_site, region_methylation = meth_region,
+    BoxM = BoxM, BoxU = BoxU,
+    mu_r = mu, maxit = maxit,
+    BoxB = BoxB, BoxP = BoxP, Boxr = Boxr, Boxs = Boxs,
+    pop = FALSE, SB = SB, SF = SF, ER = ER, BW = FALSE,
+    NC = NC, mu_b = mu_b, sigma = sigma0, beta = beta0,
+    Big_Window = Big_Window, LH_opt = FALSE,
+    Region = 2,                            # <-- region only
+    window_min = window_min, nb_site_min = nb_site_min,
+    pop_vect = pop_vect
+  )
+  results_region[[i]] <- res_region
+
+  # 3) SMCm: site + region
+  res_both <- SMCm(
+    n = nStates, rho = rho, O = O,
+    methylation = meth_site, region_methylation = meth_region,
+    BoxM = BoxM, BoxU = BoxU,
+    mu_r = mu, maxit = maxit,
+    BoxB = BoxB, BoxP = BoxP, Boxr = Boxr, Boxs = Boxs,
+    pop = FALSE, SB = SB, SF = SF, ER = ER, BW = FALSE,
+    NC = NC, mu_b = mu_b, sigma = sigma0, beta = beta0,
+    Big_Window = Big_Window, LH_opt = FALSE,
+    Region = TRUE,                         # <-- both components
+    window_min = window_min, nb_site_min = nb_site_min,
+    pop_vect = pop_vect
+  )
+  results_both[[i]] <- res_both
+
+  # 4) eSMC2 baseline: collapse methylation (M/D/C → C)
+  O_esmc2 <- O
+  H <- H_keep
+  for (h in seq_len(H)) {
+    pos <- which(O_esmc2[h, ] %in% c("M","D","C"))
+    if (length(pos)) O_esmc2[h, pos] <- "C"
+  }
+  res_e <- eSMC2(
+    n = nStates, rho = rho, O = O_esmc2,
+    maxit = maxit, BoxB = BoxB, BoxP = BoxP, Boxr = Boxr, Boxs = Boxs,
+    pop = FALSE, SB = SB, SF = SF, Rho = FALSE, ER = ER,
+    NC = NC, mu_b = mu_b, sigma = sigma0, beta = beta0,
+    Big_Window = Big_Window, LH_opt = FALSE,
+    pop_vect = pop_vect
+  )
+  results_esmc2[[i]] <- res_e
+
+  # Collect step curves (convert to generations + diploid correction *0.5)
+  # 1: site, 2: region, 3: both, 4: eSMC2
+  runs <- list(res_site, res_region, res_both, res_e)
+  for (k in 1:4) {
+    row_id <- row_id + 1
+    if (k == 4) {
+      Pop <- runs[[k]]$mu / mu                 # eSMC2 scale factor
+      mat_save_t[row_id, ] <- runs[[k]]$Tc * Pop
+      mat_save_p[row_id, ] <- log10(runs[[k]]$Xi * 0.5 * Pop)
+      a_save_sig[row_id]   <- runs[[k]]$sigma
+    } else {
+      mat_save_t[row_id, ] <- runs[[k]]$Tc * runs[[k]]$Ne
+      mat_save_p[row_id, ] <- log10(runs[[k]]$Xi * 0.5 * runs[[k]]$Ne)
+      a_save_sig[row_id]   <- runs[[k]]$sigma
+    }
+  }
+}
+```
+
+---
+
+# Load data from the `SMCm_precompute.R and then plot
+
+```{r load_precomputed, echo=TRUE}
+# Helper to read matrices and drop accidental row-index columns
+read_mat <- function(path) {
+  df <- read.csv(path, check.names = FALSE)
+  if (ncol(df) > 0 && is.numeric(df[[1]]) && identical(df[[1]], seq_len(nrow(df)))) {
+    df <- df[, -1, drop = FALSE]
+  }
+  as.matrix(df)
+}
+
+# Accept either Thibaut's filenames or the shorter ones
+cand_p <- c(
+  "Methylome_SMCm_Region_germany_super_clean_n40_mat_save_p_real.csv",
+  "SMCm_mat_save_p.csv"
+)
+cand_t <- c(
+  "Methylome_SMCm_Region_germany_super_clean_n40_mat_save_t_real.csv",
+  "SMCm_mat_save_t.csv"
+)
+cand_s <- c(
+  "Methylome_SMCm_Region_germany_super_clean_n40_mat_save_s_real.csv",
+  "SMCm_sigma.csv"
+)
+
+pick_first <- function(v) {
+  w <- v[file.exists(v)]
+  if (!length(w)) stop("None of these files found: ", paste(v, collapse = ", "))
+  w[1]
+}
+
+fp <- pick_first(cand_p)
+ft <- pick_first(cand_t)
+fs <- pick_first(cand_s)
+
+mat_save_p <- read_mat(fp)   # log10 Ne(t)
+mat_save_t <- read_mat(ft)   # time (generations)
+mat_save_s <- suppressWarnings(read_mat(fs))  # sigma per run (optional)
+
+# Infer #scaffolds: 4 rows per scaffold (site, region, both, eSMC2)
+stopifnot(nrow(mat_save_p) == nrow(mat_save_t))
+stopifnot(nrow(mat_save_p) %% 4 == 0)
+n_scaff <- nrow(mat_save_p) / 4
+CHR <- seq_len(n_scaff)   # overrides earlier CHR if needed
+cat("Detected scaffolds:", n_scaff, "\nUsing files:\n",
+    basename(fp), "\n", basename(ft), "\n", basename(fs), "\n")
+```
+
+
+```{r plot_from_csv, echo=TRUE}
+# Choose which scaffold (chromosome) to plot
+chr_to_plot <- 1L                       # <- change to 2,3,... if you want another one
+
+cols   <- c("red","orange","green","blue")
+labels <- c("SMCm:Site", "SMCm:Region", "SMCm:Site+Region", "eSMC2")
+
+# rows corresponding to that scaffold (4 rows per scaffold in the CSVs)
+idx <- ((chr_to_plot - 1L) * 4L + 1L):((chr_to_plot - 1L) * 4L + 4L)
+
+plot(c(100, 2e6), c(1, 1), log = "x", type = "n",
+     ylim = c(3, 7),
+     xlab = "Generations ago",
+     ylab = "population size (log10)",
+     main = paste("Scaffold", chr_to_plot))
+
+for (k in 1:4) {
+  lines(mat_save_t[idx[k], ], mat_save_p[idx[k], ], type = "s", col = cols[k])
+}
+legend("topright", legend = labels, col = cols, lty = 1,
+       cex = 0.9, x.intersp = 0.5, y.intersp = 0.8)
+
+# Optional: print sigma for this scaffold (the 4 runs)
+if (length(mat_save_s)) {
+  s_idx <- idx
+  s_vals <- suppressWarnings(as.numeric(mat_save_s[s_idx]))
+  cat(sprintf("\nσ (selfing) for scaffold %d: site=%.3f, region=%.3f, both=%.3f, eSMC2=%.3f\n",
+              chr_to_plot, s_vals[1], s_vals[2], s_vals[3], s_vals[4]))
+}
+```
+
+The coloured step curves are the inferred \(\log_{10} N_e(t)\) of scaffold 1:
+red = SMCm with site-level methylation only, orange = region-level only, green = site + region, blue = eSMC2 (SNPs only).
+Where the green/orange/red curves deviate slightly from blue, methylation carries extra information about recent coalescent times, often sharpening recent population size changes.
+---
+
+# Key arguments (cheat sheet)
+
+| Argument | What it controls here |
+|---|---|
+| `n` | Number of hidden time states. |
+| `rho` | Prior on \(r/\mu\); keep fixed by `Boxr=c(1,1)` in this tutorial. |
+| `O` | Observation matrix from `Get_real_data()` (haplotypes + distances + positions). |
+| `methylation` | **Site-level** rates as `c(|log10(m)|, |log10(d)|)`. |
+| `region_methylation` | **Region-level** rates as `c(|log10(m)|, |log10(d)|)`. |
+| `BoxM`, `BoxU` | Bounds (in log10 space) around the site-level rates; `c(1,1)` effectively fixes them near the initial values. |
+| `Region` | `FALSE` = site only; `2` = region only; `TRUE` = both; `3` = only spatial structure for SMPs. |
+| `window_min`, `nb_site_min` | Region model heuristics (min region length; min sites per block). |
+| `SB`, `SF`, `ER` | Infer dormancy/selfing and enable error-robust mode. We keep `SF=TRUE` but with tight bounds (effectively fixed). |
+| `pop_vect` | Groups hidden states to share population-size parameters (dimension must sum to `n`). |
+| Returned `Tc`, `Xi`, `Ne` | Use `time = Tc * Ne` and `Ne_t = Xi * 0.5 * Ne` for plotting (as in eSMC2). |
+
+---
+
+# Troubleshooting
+
+- **No convergence**: increase `maxit`, reduce `n`, or relax boxes slightly.
+- **Rates unrealistic**: start from biology-backed values; widen/tighten `BoxM`/`BoxU`.
+- **Region mode empty blocks**: lower `window_min` or `nb_site_min` if regions are too sparse; raise them if regions are noisy.
+- **Slow runs**: reduce `H_keep`, subset `CHR`, or start with `nStates=30`.
+
+---
+
+# References
+
+- Sellinger T. *et al.* (2024) Improved inference of population histories by integrating genomic and epigenomic data. – *Elife*
+
