@@ -7,7 +7,7 @@ Sequentially Markovian Coalescent” chapter (link<link to chapter>).
 
 | topic | tool / section | folder |
 |-------|----------------|--------|
-| **Self‑fertilisation (σ)**<br>  • constant σ<br>  • shift outcrossing → selfing<br>  • F‑based quick estimate | eSMC2<br>teSMC<br>heterozygosity formula | `Selfing/eSMC2‑Selfing/`<br>`Selfing/teSMC‑Transition/`<br>`Selfing/Heterozygosity/` |
+| **Self‑fertilisation (σ)**<br>  • constant σ<br>  • transition outcrossing → selfing<br>  • F‑based quick estimate | eSMC2<br>teSMC<br>heterozygosity formula | `Selfing/eSMC2‑Selfing/`<br>`Selfing/teSMC‑Transition/`<br>`Selfing/Heterozygosity/` |
 | **Dormancy (β)** | eSMC2 | `eSMC2‑Dormancy/` |
 | **Sweepstakes / β‑coalescent (α)** | SMBC | `SMBC-Sweepstakes/` |
 | **Multiple markers** | SMCtheo, SMCm | `SMCtheo/` & `SMCm/` |
