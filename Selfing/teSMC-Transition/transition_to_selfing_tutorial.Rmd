@@ -13,7 +13,60 @@ output:
 
 # Introduction
 
-This analysis processes eSMC (ecological Sequentially Markovian Coalescent) data for a single chromosome using the `eSMC2` package in R. The goal is to estimate the effective population size and **self-fertilisation rate** over time.
+`teSMC()` fits the **time-ecological Sequentially Markovian Coalescent** with a Hidden Markov Model (HMM).  
+Depending on `estimate`, it infers either **recombination rate** (`ER`), **self-fertilisation** (`SF`, i.e. sigma over time), or **seed-banking/germination** (`SB`, i.e. beta over time). Demography (relative size trajectory `Xi`) is always tracked in the background and converted to absolute values using the estimated scaled mutation rate.
+
+## Usage (see full explanation of each input at the end of the tutorial)
+
+```r
+teSMC(
+  n = 40,
+  rho = 1,
+  O,
+  model = c("Free"),
+  maxit = 20,
+  BoxP = c(3, 3),
+  Boxr = list(c(1, 1)),
+  Boxs = list(c(0, 0.99)),
+  BoxB = list(c(0.05, 1)),
+  Constant_Pop = FALSE,
+  estimate = "ER",
+  BW = FALSE,
+  NC = 1,
+  mu_b = 1,
+  pop_vect = NA,
+  sigma = 0,
+  beta = 1,
+  Big_Window = FALSE,
+  window_scaling = c(1, 0),
+  extra_matrix = NA,
+  position_removed = NA,
+  LH_opt = FALSE,
+  FAST = TRUE
+)
+```
+
+---
+
+## Required inputs
+
+**`O`** — Segregating-site data.  
+- A matrix (single scaffold) or a **list of matrices** (multiple scaffolds/chr).  
+- Rows 1…M: haplotypes (0/1).  
+- Row **M+1**: counts of confidently called sites **between** successive SNPs (the MSMC “multihetsep” spacing line).  
+- Row **M+2**: physical **positions** of SNPs.  
+- All matrices must be consistent (same conventions; positions strictly increasing within a scaffold).
+
+**`NC`** — Number of scaffolds/chromosomes.  
+- If `O` is a list, **`NC` must equal `length(O)`**.
+
+**`rho`** — Prior ratio \(r/\mu\).  
+- Use species-specific \(r\) and \(\mu\) if known (e.g. \(r/\mu \approx 3.5\text{e-}8 / 7\text{e-}9 \approx 5\)).  
+- Even when you estimate σ (`estimate="SF"`), this prior still shapes the HMM; keep `Boxr` tight unless you explicitly want \(r\) to move.
+
+---
+
+This analysis processes data for a single chromosome using the `eSMC2` package in R. The goal is to estimate the effective population size and **self-fertilisation rate** over time.
 
 > **About the selfing-rate parameter \(\sigma\)**  
 > \(\sigma = 0\): 100 % outcrossing (no selfing)  
@@ -32,10 +85,9 @@ Here we can adjust the input for eSMC.
 ```{r}
 # Parameters
 M <- 32         # Number of haplotypes
-NC <- 1         # Number of cores
+NC <- 1         # Number of chromosomes
 mu <- 7e-9      # Mutation rate per site per generation
 r <- 3.5e-8     # Recombination rate per site per generation
-chrom_name <- 1  # Name of the chromosome
 ```
 *The ratio \(r/\mu\) sets the prior for $\rho/\theta$; if you use species‑specific values, update `mu` and `r` accordingly.*
 
@@ -194,27 +246,250 @@ sigma=1 → full selfing; sigma=0 → full outcrossing.
 Drop from ≈0.86 to ≈0.03 shows a transition.
 
 
-### Key Arguments
 
-| Arg    | Description |
-|--------|---------|
-| n      | time grid resolution |
-| model  | σ-change model |
-| estimate| SF = selfing+Ne |
-| Boxs   | σ bounds |
-| BoxP   | Ne bounds |
-| Big_Window| If TRUE, it uses MSMC2-style larger time windows. |
+## Full explanation of each input within `teSMC()`:
 
+**`estimate`** — What time-varying process to infer
+- `"ER"`: recombination rate trajectory (rho) with demography.  
+- `"SF"`: **selfing rate** trajectory (sigma) with demography (this is what you’re doing).  
+- `"SB"`: **germination/seed-bank** trajectory (beta) with demography.
 
-### Returned
+**`model`** — How time-variation is parameterised
+- `"Constant"`: parameter is constant through time.  
+- `"Given Transition"`: **one transition time**, but **current and ancestral levels are given** (fixed values you provide via `Boxr`/`Boxs`/`BoxB`; see below).  
+- `"One transition"`: infer **current level**, **ancestral level**, **and** **transition time** from bounds you provide.  
+- `"Free"`: free stepwise variation across the HMM time grid (no structural prior).
 
-| Element | Description |
-|---------|------|
-| sigma   | σ per epoch |
-| Xi      | relative Ne |
-| Tc      | time grid |
-| LH      | log-likelihood |
+> Tip: For selfing studies, `"One transition"` with `estimate="SF"` is the usual go-to to detect a single shift in sigma, while `"Free"` is helpful for exploratory checks.
 
+**`n`** — Number of hidden states (HMM time windows)  
+- Typical: **30–60**. More states = finer resolution but more computation and risk of overfitting.
+
+**`maxit`** — Max iterations of the Baum–Welch (EM) fitting.
+
+**`Constant_Pop`** — If `TRUE`, enforces constant `Xi` (relative Ne) over time.
+
+**`pop_vect`** — Group time windows to **share** a single population-size parameter.  
+- Length-`n` vector of integers; identical integers = same Ne parameter.  
+- Example: `pop_vect = rep(1:10, each = n/10)` gives 10 epochs.
+
+---
+
+## Priors and bounds (the “Box*” knobs)
+
+These control the **allowed range** for each time-varying parameter and are interpreted **differently depending on `model`**.
+
+### Demography
+**`BoxP = c(up, down)`** (base-10 log bounds on fold change in `Xi`)  
+- Example `c(3,3)` ⇒ `Xi` can be up to **10^3** higher or **10^3** lower than its initial level.  
+- Acts as a regulariser to avoid wild size swings.
+
+### Recombination (rho), Selfing (sigma), Seed-bank/germination (beta)
+
+All three use **lists** whose **length equals the number of time-variable parameters under the chosen `model`**:
+
+- **If `model = "Constant"`**: a single element list with **a 2-vector of bounds**.  
+  - Example: `Boxs = list(c(0, 0.99))` ⇒ σ can vary in \([0, 0.99]\) but is constant through time.
+
+- **If `model = "Given Transition"`**: a single element list with a **2-vector of fixed values** (current, ancestral).  
+  - Example: `Boxs = list(c(0.99, 0.00))` ⇒ current σ = 0.99, ancestral σ = 0 (fixed); **only the transition time is inferred**.
+
+- **If `model = "One transition"`**: a single element list whose content is **a list of two 2-vectors of bounds**: **current bounds**, **ancestral bounds**.  
+  - Example:  
+    ```r
+    Boxs = list(list(
+      c(0.5, 0.99),  # bounds for current σ
+      c(0.00, 0.10)  # bounds for ancestral σ
+    ))
+    ```
+  - teSMC infers current σ within the first range, ancestral σ within the second, plus a transition time.
+
+- **If `model = "Free"`**: a single element list with **one 2-vector of bounds** used for all time windows.  
+  - Example: `Boxs = list(c(0, 0.99))`.
+
+The same pattern applies to:
+- **`Boxr`** (for recombination \(r/\mu\) when `estimate="ER"`),  
+- **`BoxB`** (for germination β when `estimate="SB"`).
+
+> **Crucial gotcha:** For `estimate="SF"` (your case), you usually want **recombination to stay near the input `rho`**. Set `Boxr = list(c(1,1))` to **keep \(r/\mu\) fixed**. If you let `Boxr` wide, σ and ρ can trade off and become weakly identifiable.
+
+---
+
+## Time discretisation controls
+
+**`Big_Window`**  
+- `FALSE`: default time grid.  
+- `TRUE`: MSMC2-style **larger** time windows (smoother, more stable at deep time).  
+- `2`: extremely large/aggregated windows.  
+- `3`: more weight on **ancient** time.  
+- `4`: more weight on **recent** time.
+
+**`window_scaling = c(divide, shift)`**  
+- Scales and shifts the time grid: new grid = old grid / `divide` + `shift`.  
+- Use to nudge resolution toward periods of interest.
+
+---
+
+## Advanced/other controls
+
+**`BW`** — If `TRUE`, run the **full** Baum–Welch each iteration (most accurate; slower). Default `FALSE` uses a faster implementation suitable for most runs.
+
+**`LH_opt`** — Use the forward algorithm to **directly maximise likelihood** (alternative optimiser; slower but can be useful for tricky fits).
+
+**`FAST`** — `TRUE` uses a speedy Baum–Welch-based prior search; `FALSE` uses more likelihood-heavy search. Keep `TRUE` unless you need fine control.
+
+**`mu_b`** — Ratio of mutation rate **in seed bank** vs **during sexual event** (per generation).  
+- `1` means equal rates (typical assumption).
+
+**`sigma`, `beta`** — Initial values for the parameter being estimated (useful as starting points).
+
+**`extra_matrix`** — List of 2-vectors giving **weights** for extra summary matrices relative to likelihood and window length. Advanced; leave `NA` unless you know what you’re doing.
+
+**`position_removed`** — Per-scaffold **mask** of regions to exclude.  
+- Structure: list of length `NC`; each element is a list (or matrix) of `c(start, end)` intervals to drop.  
+- Handy for removing low-complexity or poorly covered regions.
+
+---
+
+## Return values
+
+`teSMC()` returns a list with the following elements:
+
+- **`LH`** — (Max) log-likelihood.  
+- **`Tc`** — Time grid in **coalescent units** of **\(2N_e\) generations**.  
+- **`Xi`** — Relative population size per time window (dimensionless). Absolute size is computed with `mu` below.  
+- **`mu`** — **Scaled mutation rate** per bp **per \(2N_e\)** (i.e. \(\widehat\theta = 2N_e \mu_{\text{input}}\)).  
+- **`rho`** — Scaled recombination rate per bp per \(2N_e\) (if `estimate="ER"`).  
+- **`sigma`** — Selfing rate per time window (if `estimate="SF"`).  
+- **`beta`** — Germination rate per time window (if `estimate="SB"`).  
+- **`L`** — Total analysed sequence length (bp).  
+- **`N`** — Estimated HMM transition matrix (n×n).
+
+### Converting to absolute time and Ne
+
+  ```r
+  Ne     <- mean(results$mu / mu)       # this is 2Ne
+  Ne_t   <- results$Xi * 0.5 * Ne       # absolute Ne(t)
+  t_gen  <- results$Tc * Ne             # generations ago (because Tc is in units of 2Ne)
+  ```
+  (Averaging `results$mu/mu` is fine if it’s stable across windows; otherwise use a robust summary.)
+
+---
+
+## Recipes (copy-paste patterns)
+
+### 1) One selfing transition
+Infer current sigma, ancestral sigma, and transition time; keep \(r/\mu\) fixed around the prior.
+```r
+results <- teSMC(
+  n = 40,
+  rho = r/mu,                      # prior r/mu
+  O = Os_trim,
+  model = "One transition",
+  estimate = "SF",
+  Constant_Pop = FALSE,
+  BoxP = c(3, 3),                  # allow ±10^3 demographic swings
+  Boxs = list(list(c(0.5, 0.99),   # current σ bounds
+                   c(0.00, 0.10))),# ancestral σ bounds
+  Boxr = list(c(1, 1)),            # keep recomb fixed near prior
+  NC = NC,
+  Big_Window = TRUE
+)
+```
+
+### 2) Free sigma over time (exploratory)
+```r
+results <- teSMC(
+  n = 50,
+  rho = r/mu,
+  O = Os_trim,
+  model = "Free",
+  estimate = "SF",
+  Boxs = list(c(0, 0.99)),
+  Boxr = list(c(1, 1)),
+  BoxP = c(3, 3),
+  NC = NC
+)
+```
+
+### 3) Given transition in sigma (fix levels, infer only time)
+```r
+results <- teSMC(
+  n = 40,
+  rho = r/mu,
+  O = Os_trim,
+  model = "Given Transition",
+  estimate = "SF",
+  Boxs = list(c(0.90, 0.00)),   # current σ = 0.90, ancestral σ = 0.00 (fixed)
+  Boxr = list(c(1, 1)),
+  BoxP = c(3, 3),
+  NC = NC
+)
+```
+
+### 4) Estimate recombination history instead of sigma
+```r
+results <- teSMC(
+  n = 40,
+  rho = r/mu,
+  O = Os_trim,
+  model = "Free",
+  estimate = "ER",
+  Boxr = list(c(0.1, 10)),     # allow r/mu to vary 10x down/up
+  BoxP = c(3, 3),
+  NC = NC
+)
+```
+
+### 5) Seed-banking (germination beta) with one transition
+```r
+results <- teSMC(
+  n = 40,
+  rho = r/mu,
+  O = Os_trim,
+  model = "One transition",
+  estimate = "SB",
+  BoxB = list(list(c(0.05, 1),  # current β bounds
+                   c(0.05, 1))),# ancestral β bounds
+  mu_b = 1,
+  Boxr = list(c(1, 1)),
+  BoxP = c(3, 3),
+  NC = NC
+)
+```
+
+---
+
+## Practical tips
+
+- **Tight `Boxr` when estimating σ.** If \(r/\mu\) drifts, the HMM can explain tract lengths via ρ instead of σ. Keep `Boxr = list(c(1,1))` unless you *want* to co-estimate ER.
+- **`NC` must match `O`.** If `O` is a list of 3 matrices, set `NC = 3`.  
+- **Mask problematic regions** with `position_removed` rather than deleting rows from `O`.
+- **Don’t overspecify `n`.** More states can look nicer but often add noise; start with ~40 and adapt.
+- **Interpretation units.** `results$Tc` is in **units of 2Ne generations**; multiply by your estimated **2Ne** to get generations, and apply the `0.5` factor when converting `Xi` to absolute Ne(t).
+
+---
+
+## Minimal plotting helper
+
+```r
+# Convert to absolute units
+Ne2   <- mean(results$mu / mu)          # 2Ne
+t_gen <- results$Tc * Ne2                # generations ago
+Ne_t  <- results$Xi * 0.5 * Ne2          # absolute Ne(t)
+
+# Ne(t)
+plot(c(min(t_gen), max(t_gen)), c(1,1), log = "x", ylim = range(log10(Ne_t), na.rm=TRUE),
+     type = "n", xlab = "Generations ago", ylab = "log10 Ne", main = "Demography")
+lines(t_gen, log10(Ne_t), type = "s")
+
+# σ(t) if estimated
+if (!is.null(results$sigma)) {
+  plot(c(min(t_gen), max(t_gen)), c(0,1), log = "x", type = "n",
+       xlab = "Generations ago", ylab = "Selfing rate σ", main = "Selfing history")
+  lines(t_gen, results$sigma, type = "s")
+}
+```
 
 # References
 

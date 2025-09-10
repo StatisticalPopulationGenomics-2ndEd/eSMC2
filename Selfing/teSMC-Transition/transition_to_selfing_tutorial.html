@@ -11,7 +11,7 @@
 
 <meta name="author" content="Popgen lab - TUM" />
 
-<meta name="date" content="2025-08-07" />
+<meta name="date" content="2025-09-10" />
 
 <title>Analysis with teSMC to infer a transition to selfing event for a Single Chromosome</title>
 
@@ -1482,17 +1482,80 @@ border-radius: 0px;
 <h1 class="title toc-ignore">Analysis with teSMC to infer a transition
 to selfing event for a Single Chromosome</h1>
 <h4 class="author">Popgen lab - TUM</h4>
-<h4 class="date">2025-08-07</h4>
+<h4 class="date">2025-09-10</h4>
 
 </div>
 
 
 <div id="introduction" class="section level1">
 <h1>Introduction</h1>
-<p>This analysis processes eSMC (ecological Sequentially Markovian
-Coalescent) data for a single chromosome using the <code>eSMC2</code>
-package in R. The goal is to estimate the effective population size and
-<strong>self-fertilisation rate</strong> over time.</p>
+<p><code>teSMC()</code> fits the <strong>time-ecological Sequentially
+Markovian Coalescent</strong> with a Hidden Markov Model (HMM).<br />
+Depending on <code>estimate</code>, it infers either
+<strong>recombination rate</strong> (<code>ER</code>),
+<strong>self-fertilisation</strong> (<code>SF</code>, i.e. sigma over
+time), or <strong>seed-banking/germination</strong> (<code>SB</code>,
+i.e. beta over time). Demography (relative size trajectory
+<code>Xi</code>) is always tracked in the background and converted to
+absolute values using the estimated scaled mutation rate.</p>
+<div id="usage-see-full-explanation-of-each-input-at-the-end-of-the-tutorial" class="section level2">
+<h2>Usage (see full explanation of each input at the end of the
+tutorial)</h2>
+<pre class="r"><code>teSMC(
+  n = 40,
+  rho = 1,
+  O,
+  model = c(&quot;Free&quot;),
+  maxit = 20,
+  BoxP = c(3, 3),
+  Boxr = list(c(1, 1)),
+  Boxs = list(c(0, 0.99)),
+  BoxB = list(c(0.05, 1)),
+  Constant_Pop = FALSE,
+  estimate = &quot;ER&quot;,
+  BW = FALSE,
+  NC = 1,
+  mu_b = 1,
+  pop_vect = NA,
+  sigma = 0,
+  beta = 1,
+  Big_Window = FALSE,
+  window_scaling = c(1, 0),
+  extra_matrix = NA,
+  position_removed = NA,
+  LH_opt = FALSE,
+  FAST = TRUE
+)</code></pre>
+<hr />
+</div>
+<div id="required-inputs" class="section level2">
+<h2>Required inputs</h2>
+<p><strong><code>O</code></strong> — Segregating-site data.<br />
+- A matrix (single scaffold) or a <strong>list of matrices</strong>
+(multiple scaffolds/chr).<br />
+- Rows 1…M: haplotypes (0/1).<br />
+- Row <strong>M+1</strong>: counts of confidently called sites
+<strong>between</strong> successive SNPs (the MSMC “multihetsep” spacing
+line).<br />
+- Row <strong>M+2</strong>: physical <strong>positions</strong> of
+SNPs.<br />
+- All matrices must be consistent (same conventions; positions strictly
+increasing within a scaffold).</p>
+<p><strong><code>NC</code></strong> — Number of
+scaffolds/chromosomes.<br />
+- If <code>O</code> is a list, <strong><code>NC</code> must equal
+<code>length(O)</code></strong>.</p>
+<p><strong><code>rho</code></strong> — Prior ratio <span class="math inline">\(r/\mu\)</span>.<br />
+- Use species-specific <span class="math inline">\(r\)</span> and <span class="math inline">\(\mu\)</span> if known (e.g. <span class="math inline">\(r/\mu \approx 3.5\text{e-}8 / 7\text{e-}9 \approx
+5\)</span>).<br />
+- Even when you estimate σ (<code>estimate=&quot;SF&quot;</code>), this prior
+still shapes the HMM; keep <code>Boxr</code> tight unless you explicitly
+want <span class="math inline">\(r\)</span> to move.</p>
+<hr />
+<p>This analysis processes data for a single chromosome using the
+<code>eSMC2</code> package in R. The goal is to estimate the effective
+population size and <strong>self-fertilisation rate</strong> over
+time.</p>
 <blockquote>
 <p><strong>About the selfing-rate parameter <span class="math inline">\(\sigma\)</span></strong><br />
 <span class="math inline">\(\sigma = 0\)</span>: 100 % outcrossing (no
@@ -1505,6 +1568,7 @@ transitions between predominantly out-crossing and predominantly selfing
 mating systems.</p>
 </blockquote>
 </div>
+</div>
 <div id="load-libraries" class="section level1">
 <h1>Load Libraries</h1>
 <pre class="r"><code>knitr::opts_chunk$set(echo = TRUE)
@@ -1515,10 +1579,9 @@ library(eSMC2)</code></pre>
 <p>Here we can adjust the input for eSMC.</p>
 <pre class="r"><code># Parameters
 M &lt;- 32         # Number of haplotypes
-NC &lt;- 1         # Number of cores
+NC &lt;- 1         # Number of chromosomes
 mu &lt;- 7e-9      # Mutation rate per site per generation
-r &lt;- 3.5e-8     # Recombination rate per site per generation
-chrom_name &lt;- 1  # Name of the chromosome</code></pre>
+r &lt;- 3.5e-8     # Recombination rate per site per generation</code></pre>
 <p><em>The ratio <span class="math inline">\(r/\mu\)</span> sets the
 prior for <span class="math inline">\(\rho/\theta\)</span>; if you use
 species‑specific values, update <code>mu</code> and <code>r</code>
@@ -1735,71 +1798,328 @@ legend(
 <p><strong>Reading σ plot</strong>:<br />
 sigma=1 → full selfing; sigma=0 → full outcrossing.<br />
 Drop from ≈0.86 to ≈0.03 shows a transition.</p>
-<div id="key-arguments" class="section level3">
-<h3>Key Arguments</h3>
-<table>
-<thead>
-<tr class="header">
-<th>Arg</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td>n</td>
-<td>time grid resolution</td>
-</tr>
-<tr class="even">
-<td>model</td>
-<td>σ-change model</td>
-</tr>
-<tr class="odd">
-<td>estimate</td>
-<td>SF = selfing+Ne</td>
-</tr>
-<tr class="even">
-<td>Boxs</td>
-<td>σ bounds</td>
-</tr>
-<tr class="odd">
-<td>BoxP</td>
-<td>Ne bounds</td>
-</tr>
-<tr class="even">
-<td>Big_Window</td>
-<td>If TRUE, it uses MSMC2-style larger time windows.</td>
-</tr>
-</tbody>
-</table>
+<div id="full-explanation-of-each-input-within-tesmc" class="section level2">
+<h2>Full explanation of each input within <code>teSMC()</code>:</h2>
+<p><strong><code>estimate</code></strong> — What time-varying process to
+infer - <code>&quot;ER&quot;</code>: recombination rate trajectory (rho) with
+demography.<br />
+- <code>&quot;SF&quot;</code>: <strong>selfing rate</strong> trajectory (sigma)
+with demography (this is what you’re doing).<br />
+- <code>&quot;SB&quot;</code>: <strong>germination/seed-bank</strong> trajectory
+(beta) with demography.</p>
+<p><strong><code>model</code></strong> — How time-variation is
+parameterised - <code>&quot;Constant&quot;</code>: parameter is constant through
+time.<br />
+- <code>&quot;Given Transition&quot;</code>: <strong>one transition time</strong>,
+but <strong>current and ancestral levels are given</strong> (fixed
+values you provide via
+<code>Boxr</code>/<code>Boxs</code>/<code>BoxB</code>; see below).<br />
+- <code>&quot;One transition&quot;</code>: infer <strong>current level</strong>,
+<strong>ancestral level</strong>, <strong>and</strong>
+<strong>transition time</strong> from bounds you provide.<br />
+- <code>&quot;Free&quot;</code>: free stepwise variation across the HMM time grid
+(no structural prior).</p>
+<blockquote>
+<p>Tip: For selfing studies, <code>&quot;One transition&quot;</code> with
+<code>estimate=&quot;SF&quot;</code> is the usual go-to to detect a single shift
+in sigma, while <code>&quot;Free&quot;</code> is helpful for exploratory
+checks.</p>
+</blockquote>
+<p><strong><code>n</code></strong> — Number of hidden states (HMM time
+windows)<br />
+- Typical: <strong>30–60</strong>. More states = finer resolution but
+more computation and risk of overfitting.</p>
+<p><strong><code>maxit</code></strong> — Max iterations of the
+Baum–Welch (EM) fitting.</p>
+<p><strong><code>Constant_Pop</code></strong> — If <code>TRUE</code>,
+enforces constant <code>Xi</code> (relative Ne) over time.</p>
+<p><strong><code>pop_vect</code></strong> — Group time windows to
+<strong>share</strong> a single population-size parameter.<br />
+- Length-<code>n</code> vector of integers; identical integers = same Ne
+parameter.<br />
+- Example: <code>pop_vect = rep(1:10, each = n/10)</code> gives 10
+epochs.</p>
+<hr />
 </div>
-<div id="returned" class="section level3">
-<h3>Returned</h3>
-<table>
-<thead>
-<tr class="header">
-<th>Element</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td>sigma</td>
-<td>σ per epoch</td>
-</tr>
-<tr class="even">
-<td>Xi</td>
-<td>relative Ne</td>
-</tr>
-<tr class="odd">
-<td>Tc</td>
-<td>time grid</td>
-</tr>
-<tr class="even">
-<td>LH</td>
-<td>log-likelihood</td>
-</tr>
-</tbody>
-</table>
+<div id="priors-and-bounds-the-box-knobs" class="section level2">
+<h2>Priors and bounds (the “Box*” knobs)</h2>
+<p>These control the <strong>allowed range</strong> for each
+time-varying parameter and are interpreted <strong>differently depending
+on <code>model</code></strong>.</p>
+<div id="demography" class="section level3">
+<h3>Demography</h3>
+<p><strong><code>BoxP = c(up, down)</code></strong> (base-10 log bounds
+on fold change in <code>Xi</code>)<br />
+- Example <code>c(3,3)</code> ⇒ <code>Xi</code> can be up to
+<strong>10^3</strong> higher or <strong>10^3</strong> lower than its
+initial level.<br />
+- Acts as a regulariser to avoid wild size swings.</p>
+</div>
+<div id="recombination-rho-selfing-sigma-seed-bankgermination-beta" class="section level3">
+<h3>Recombination (rho), Selfing (sigma), Seed-bank/germination
+(beta)</h3>
+<p>All three use <strong>lists</strong> whose <strong>length equals the
+number of time-variable parameters under the chosen
+<code>model</code></strong>:</p>
+<ul>
+<li><strong>If <code>model = &quot;Constant&quot;</code></strong>: a single
+element list with <strong>a 2-vector of bounds</strong>.
+<ul>
+<li>Example: <code>Boxs = list(c(0, 0.99))</code> ⇒ σ can vary in <span class="math inline">\([0, 0.99]\)</span> but is constant through
+time.</li>
+</ul></li>
+<li><strong>If <code>model = &quot;Given Transition&quot;</code></strong>: a
+single element list with a <strong>2-vector of fixed values</strong>
+(current, ancestral).
+<ul>
+<li>Example: <code>Boxs = list(c(0.99, 0.00))</code> ⇒ current σ = 0.99,
+ancestral σ = 0 (fixed); <strong>only the transition time is
+inferred</strong>.</li>
+</ul></li>
+<li><strong>If <code>model = &quot;One transition&quot;</code></strong>: a single
+element list whose content is <strong>a list of two 2-vectors of
+bounds</strong>: <strong>current bounds</strong>, <strong>ancestral
+bounds</strong>.
+<ul>
+<li><p>Example:</p>
+<pre class="r"><code>Boxs = list(list(
+  c(0.5, 0.99),  # bounds for current σ
+  c(0.00, 0.10)  # bounds for ancestral σ
+))</code></pre></li>
+<li><p>teSMC infers current σ within the first range, ancestral σ within
+the second, plus a transition time.</p></li>
+</ul></li>
+<li><strong>If <code>model = &quot;Free&quot;</code></strong>: a single element
+list with <strong>one 2-vector of bounds</strong> used for all time
+windows.
+<ul>
+<li>Example: <code>Boxs = list(c(0, 0.99))</code>.</li>
+</ul></li>
+</ul>
+<p>The same pattern applies to: - <strong><code>Boxr</code></strong>
+(for recombination <span class="math inline">\(r/\mu\)</span> when
+<code>estimate=&quot;ER&quot;</code>),<br />
+- <strong><code>BoxB</code></strong> (for germination β when
+<code>estimate=&quot;SB&quot;</code>).</p>
+<blockquote>
+<p><strong>Crucial gotcha:</strong> For <code>estimate=&quot;SF&quot;</code> (your
+case), you usually want <strong>recombination to stay near the input
+<code>rho</code></strong>. Set <code>Boxr = list(c(1,1))</code> to
+<strong>keep <span class="math inline">\(r/\mu\)</span> fixed</strong>.
+If you let <code>Boxr</code> wide, σ and ρ can trade off and become
+weakly identifiable.</p>
+</blockquote>
+<hr />
+</div>
+</div>
+<div id="time-discretisation-controls" class="section level2">
+<h2>Time discretisation controls</h2>
+<p><strong><code>Big_Window</code></strong><br />
+- <code>FALSE</code>: default time grid.<br />
+- <code>TRUE</code>: MSMC2-style <strong>larger</strong> time windows
+(smoother, more stable at deep time).<br />
+- <code>2</code>: extremely large/aggregated windows.<br />
+- <code>3</code>: more weight on <strong>ancient</strong> time.<br />
+- <code>4</code>: more weight on <strong>recent</strong> time.</p>
+<p><strong><code>window_scaling = c(divide, shift)</code></strong><br />
+- Scales and shifts the time grid: new grid = old grid /
+<code>divide</code> + <code>shift</code>.<br />
+- Use to nudge resolution toward periods of interest.</p>
+<hr />
+</div>
+<div id="advancedother-controls" class="section level2">
+<h2>Advanced/other controls</h2>
+<p><strong><code>BW</code></strong> — If <code>TRUE</code>, run the
+<strong>full</strong> Baum–Welch each iteration (most accurate; slower).
+Default <code>FALSE</code> uses a faster implementation suitable for
+most runs.</p>
+<p><strong><code>LH_opt</code></strong> — Use the forward algorithm to
+<strong>directly maximise likelihood</strong> (alternative optimiser;
+slower but can be useful for tricky fits).</p>
+<p><strong><code>FAST</code></strong> — <code>TRUE</code> uses a speedy
+Baum–Welch-based prior search; <code>FALSE</code> uses more
+likelihood-heavy search. Keep <code>TRUE</code> unless you need fine
+control.</p>
+<p><strong><code>mu_b</code></strong> — Ratio of mutation rate
+<strong>in seed bank</strong> vs <strong>during sexual event</strong>
+(per generation).<br />
+- <code>1</code> means equal rates (typical assumption).</p>
+<p><strong><code>sigma</code>, <code>beta</code></strong> — Initial
+values for the parameter being estimated (useful as starting
+points).</p>
+<p><strong><code>extra_matrix</code></strong> — List of 2-vectors giving
+<strong>weights</strong> for extra summary matrices relative to
+likelihood and window length. Advanced; leave <code>NA</code> unless you
+know what you’re doing.</p>
+<p><strong><code>position_removed</code></strong> — Per-scaffold
+<strong>mask</strong> of regions to exclude.<br />
+- Structure: list of length <code>NC</code>; each element is a list (or
+matrix) of <code>c(start, end)</code> intervals to drop.<br />
+- Handy for removing low-complexity or poorly covered regions.</p>
+<hr />
+</div>
+<div id="return-values" class="section level2">
+<h2>Return values</h2>
+<p><code>teSMC()</code> returns a list with the following elements:</p>
+<ul>
+<li><strong><code>LH</code></strong> — (Max) log-likelihood.<br />
+</li>
+<li><strong><code>Tc</code></strong> — Time grid in <strong>coalescent
+units</strong> of <strong><span class="math inline">\(2N_e\)</span>
+generations</strong>.<br />
+</li>
+<li><strong><code>Xi</code></strong> — Relative population size per time
+window (dimensionless). Absolute size is computed with <code>mu</code>
+below.<br />
+</li>
+<li><strong><code>mu</code></strong> — <strong>Scaled mutation
+rate</strong> per bp <strong>per <span class="math inline">\(2N_e\)</span></strong> (i.e. <span class="math inline">\(\widehat\theta = 2N_e
+\mu_{\text{input}}\)</span>).<br />
+</li>
+<li><strong><code>rho</code></strong> — Scaled recombination rate per bp
+per <span class="math inline">\(2N_e\)</span> (if
+<code>estimate=&quot;ER&quot;</code>).<br />
+</li>
+<li><strong><code>sigma</code></strong> — Selfing rate per time window
+(if <code>estimate=&quot;SF&quot;</code>).<br />
+</li>
+<li><strong><code>beta</code></strong> — Germination rate per time
+window (if <code>estimate=&quot;SB&quot;</code>).<br />
+</li>
+<li><strong><code>L</code></strong> — Total analysed sequence length
+(bp).<br />
+</li>
+<li><strong><code>N</code></strong> — Estimated HMM transition matrix
+(n×n).</li>
+</ul>
+<div id="converting-to-absolute-time-and-ne" class="section level3">
+<h3>Converting to absolute time and Ne</h3>
+<pre class="r"><code>Ne     &lt;- mean(results$mu / mu)       # this is 2Ne
+Ne_t   &lt;- results$Xi * 0.5 * Ne       # absolute Ne(t)
+t_gen  &lt;- results$Tc * Ne             # generations ago (because Tc is in units of 2Ne)</code></pre>
+<p>(Averaging <code>results$mu/mu</code> is fine if it’s stable across
+windows; otherwise use a robust summary.)</p>
+<hr />
+</div>
+</div>
+<div id="recipes-copy-paste-patterns" class="section level2">
+<h2>Recipes (copy-paste patterns)</h2>
+<div id="one-selfing-transition" class="section level3">
+<h3>1) One selfing transition</h3>
+<p>Infer current sigma, ancestral sigma, and transition time; keep <span class="math inline">\(r/\mu\)</span> fixed around the prior.</p>
+<pre class="r"><code>results &lt;- teSMC(
+  n = 40,
+  rho = r/mu,                      # prior r/mu
+  O = Os_trim,
+  model = &quot;One transition&quot;,
+  estimate = &quot;SF&quot;,
+  Constant_Pop = FALSE,
+  BoxP = c(3, 3),                  # allow ±10^3 demographic swings
+  Boxs = list(list(c(0.5, 0.99),   # current σ bounds
+                   c(0.00, 0.10))),# ancestral σ bounds
+  Boxr = list(c(1, 1)),            # keep recomb fixed near prior
+  NC = NC,
+  Big_Window = TRUE
+)</code></pre>
+</div>
+<div id="free-sigma-over-time-exploratory" class="section level3">
+<h3>2) Free sigma over time (exploratory)</h3>
+<pre class="r"><code>results &lt;- teSMC(
+  n = 50,
+  rho = r/mu,
+  O = Os_trim,
+  model = &quot;Free&quot;,
+  estimate = &quot;SF&quot;,
+  Boxs = list(c(0, 0.99)),
+  Boxr = list(c(1, 1)),
+  BoxP = c(3, 3),
+  NC = NC
+)</code></pre>
+</div>
+<div id="given-transition-in-sigma-fix-levels-infer-only-time" class="section level3">
+<h3>3) Given transition in sigma (fix levels, infer only time)</h3>
+<pre class="r"><code>results &lt;- teSMC(
+  n = 40,
+  rho = r/mu,
+  O = Os_trim,
+  model = &quot;Given Transition&quot;,
+  estimate = &quot;SF&quot;,
+  Boxs = list(c(0.90, 0.00)),   # current σ = 0.90, ancestral σ = 0.00 (fixed)
+  Boxr = list(c(1, 1)),
+  BoxP = c(3, 3),
+  NC = NC
+)</code></pre>
+</div>
+<div id="estimate-recombination-history-instead-of-sigma" class="section level3">
+<h3>4) Estimate recombination history instead of sigma</h3>
+<pre class="r"><code>results &lt;- teSMC(
+  n = 40,
+  rho = r/mu,
+  O = Os_trim,
+  model = &quot;Free&quot;,
+  estimate = &quot;ER&quot;,
+  Boxr = list(c(0.1, 10)),     # allow r/mu to vary 10x down/up
+  BoxP = c(3, 3),
+  NC = NC
+)</code></pre>
+</div>
+<div id="seed-banking-germination-beta-with-one-transition" class="section level3">
+<h3>5) Seed-banking (germination beta) with one transition</h3>
+<pre class="r"><code>results &lt;- teSMC(
+  n = 40,
+  rho = r/mu,
+  O = Os_trim,
+  model = &quot;One transition&quot;,
+  estimate = &quot;SB&quot;,
+  BoxB = list(list(c(0.05, 1),  # current β bounds
+                   c(0.05, 1))),# ancestral β bounds
+  mu_b = 1,
+  Boxr = list(c(1, 1)),
+  BoxP = c(3, 3),
+  NC = NC
+)</code></pre>
+<hr />
+</div>
+</div>
+<div id="practical-tips" class="section level2">
+<h2>Practical tips</h2>
+<ul>
+<li><strong>Tight <code>Boxr</code> when estimating σ.</strong> If <span class="math inline">\(r/\mu\)</span> drifts, the HMM can explain tract
+lengths via ρ instead of σ. Keep <code>Boxr = list(c(1,1))</code> unless
+you <em>want</em> to co-estimate ER.</li>
+<li><strong><code>NC</code> must match <code>O</code>.</strong> If
+<code>O</code> is a list of 3 matrices, set <code>NC = 3</code>.<br />
+</li>
+<li><strong>Mask problematic regions</strong> with
+<code>position_removed</code> rather than deleting rows from
+<code>O</code>.</li>
+<li><strong>Don’t overspecify <code>n</code>.</strong> More states can
+look nicer but often add noise; start with ~40 and adapt.</li>
+<li><strong>Interpretation units.</strong> <code>results$Tc</code> is in
+<strong>units of 2Ne generations</strong>; multiply by your estimated
+<strong>2Ne</strong> to get generations, and apply the <code>0.5</code>
+factor when converting <code>Xi</code> to absolute Ne(t).</li>
+</ul>
+<hr />
+</div>
+<div id="minimal-plotting-helper" class="section level2">
+<h2>Minimal plotting helper</h2>
+<pre class="r"><code># Convert to absolute units
+Ne2   &lt;- mean(results$mu / mu)          # 2Ne
+t_gen &lt;- results$Tc * Ne2                # generations ago
+Ne_t  &lt;- results$Xi * 0.5 * Ne2          # absolute Ne(t)
+
+# Ne(t)
+plot(c(min(t_gen), max(t_gen)), c(1,1), log = &quot;x&quot;, ylim = range(log10(Ne_t), na.rm=TRUE),
+     type = &quot;n&quot;, xlab = &quot;Generations ago&quot;, ylab = &quot;log10 Ne&quot;, main = &quot;Demography&quot;)
+lines(t_gen, log10(Ne_t), type = &quot;s&quot;)
+
+# σ(t) if estimated
+if (!is.null(results$sigma)) {
+  plot(c(min(t_gen), max(t_gen)), c(0,1), log = &quot;x&quot;, type = &quot;n&quot;,
+       xlab = &quot;Generations ago&quot;, ylab = &quot;Selfing rate σ&quot;, main = &quot;Selfing history&quot;)
+  lines(t_gen, results$sigma, type = &quot;s&quot;)
+}</code></pre>
 </div>
 </div>
 <div id="references" class="section level1">
