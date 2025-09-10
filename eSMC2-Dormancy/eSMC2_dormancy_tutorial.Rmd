@@ -10,37 +10,35 @@ output:
     toc: true
     number_sections: true
     latex_engine: xelatex
+header-includes:
+  - \usepackage{newunicodechar}
+  - \newunicodechar{β}{\ensuremath{\beta}}
+  - \newunicodechar{σ}{\ensuremath{\sigma}}
+  - \newunicodechar{–}{\textendash}  % safer than {--}
 ---
 
 ```{r setup, include=FALSE}
-knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE, fig.align = "center")
 library(eSMC2)
 ```
 
 # Introduction
-This tutorial reproduces the *Daphnia pulex* dormancy analysis of
-Sellinger et al. (2020).
-We load a pre‑computed eSMC2 fit (\(\beta\) + demography). 
+This tutorial reproduces the *Daphnia pulex* **dormancy** analysis of Sellinger et al. (2020).
+We load (or compute) an **eSMC2** fit that estimates **germination rate** \(beta\) together with demography \(N_e(t)\).
 
 # Input & parameters
 ```{r}
 ##############################
 # Parameters to tweak
 ##############################
-M          <- 6               # number of haplotypes to load
-mu         <- 4.33e-9         # mutation rate per bp per generation
-r          <- (8.00e-8)/6     # recombination rate per bp per generation
-nStates    <- 40              # hidden states in HMM
+M          <- 6        # number of haplotypes to load
+mu         <- 4.33e-9  # mutation rate per bp per generation
+r          <- 8.00e-8/6# recombination per bp per generation (see note below)
+nStates    <- 40       # hidden states (time bins) in the HMM
 ##############################
 ```
-**Why divide _r_ by 6?**  
-*Daphnia* has five clonal (asexual) generations followed by one sexual
-generation per year. Recombination happens **only** in the sexual round,
-so the per‑generation crossover rate used by eSMC2 must be the
-annual rate (8 × 10⁻⁸) divided by the total number of clonal + sexual
-cycles (= 6).
-
-
+**Why divide \(r\) by 6?**  
+*Daphnia* has five clonal (asexual) generations followed by one sexual generation per year. Recombination happens **only** in the sexual round, so the per‑generation \(r\) used by eSMC2 should be the **annual rate** divided by **total cycles** (5 clonal + 1 sexual \(= 6\)).
 
 # Getting (or loading) the eSMC2 fit
 ```{r}
@@ -50,103 +48,147 @@ if (file.exists(rdata)) {
   load(rdata)
   message("Loaded saved fit.")
 } else {
-  M       <- 6
-  mu      <- 4.00e-9
-  r       <- 5.00e-8
-  nStates <- 40
-  files   <- list.files(pattern = "*.multihetsep.txt")
-  mats    <- lapply(files, \(f) Get_real_data(dirname(f), M, basename(f), "\t"))
-  mats    <- lapply(mats, \(m) m[c(1:10, 21, 22), ])
+  # Load one or more multihetsep matrices (one per scaffold/chromosome)
+  files   <- list.files(pattern = "\\\\.multihetsep(\\\\.txt)?$")
+  mats    <- lapply(files, function(f) Get_real_data(dirname(f), M, basename(f), "\t"))
+  # Robust thinning example: keep up to 10 haplotypes + spacing + positions
+  mats    <- lapply(mats, function(m) {
+    k <- min(10, M)
+    m[c(seq_len(k), M + 1, M + 2), , drop = FALSE]
+  })
 
   results <- eSMC2(n = nStates, rho = r/mu, O = mats,
                    SB = TRUE, SF = FALSE, Rho = FALSE,
-                   BoxP = c(3,3), BoxB = c(0.3,0.99),
+                   BoxP = c(3, 3), BoxB = c(0.3, 0.99),
                    NC = length(mats))
   save(results, mu, r, file = rdata, compress = "xz")
 }
 ```
 
-```{r, eval=TRUE}
-cat(sprintf("Germination rate β  = %.3f\n", results$beta))
+```{r}
+cat(sprintf("Germination rate betâ = %.3f\n", results$beta))
 ```
 
-The fitted germination probability is **β ≈ 0.24**.  
-In eSMC2 a “generation” is one complete reproductive cycle—clonal
-(parthenogenetic) or sexual.  
-Because β is the chance that a resting egg hatches in the *next* cycle,
-the expected number of **full dormant cycles** is
-
+**Interpreting \(beta\).** In eSMC2 a “generation” is one full reproductive cycle (clonal or sexual).  
+\(beta\) is the probability that a resting egg **hatches in the next cycle**. The expected number of **full dormant cycles** is
 \[
-\text{dormancy length} \;=\; \frac{1}{\beta}-1
-                        \;=\; \frac{1}{0.24}-1
-                        \;\approx\; 3.2\text{ cycles}.
+\mathbb{E}[\text{dormancy cycles}] \;=\; \frac{1}{beta} - 1.
 \]
+For example, with \(betâ \approx 0.24\), we get \((1/0.24) - 1 \approx 3.2\) cycles on average.
 
-For *Daphnia pulex* we assume, solely for illustration, **five clonal +
-one sexual cycle per year** (6 cycles total, as in Sellinger *et al.*
-2020).  Under that schedule the average egg remains dormant for roughly
-3 complete reproductive cycles. Which is clearly different from the no‑dormancy case (β = 1).
-
-> **Note :** if a different population follows, say, 3 or 8 clonal rounds
-> before the sexual phase, the `r`‑scaling should be adjusted and the
-> biological interpretation updated accordingly (as the $\rho/\theta$
-> ratio can be affected); the eSMC2 code itself remains
-> unchanged.  Across all tested clonal counts, Sellinger *et al.* always
-> recovered β < 0.3, bounding the mean dormancy between 3 and
-> 18 cycles and confirming at least moderate dormancy in *D. pulex*.
+> If a population has a different number of clonal rounds per year, adjust \(r\) accordingly and interpret times with that life cycle in mind; the eSMC2 code does not change.
 
 # Plotting \(N_{e}(t)\)
 ```{r}
-Ne0  <- results$mu / mu          # 2Ne in generations
-time <- results$Tc * Ne0
-Ne_t <- results$Xi * 0.5 * Ne0   # diploid correction
+Ne2   <- mean(results$mu / mu)           # 2Ne (scaling to generations)
+time  <- results$Tc * Ne2                # generations ago
+Ne_t  <- results$Xi * 0.5 * Ne2          # absolute Ne(t) for diploids
 
-plot(time, log10(Ne_t), type = "s", log = "x",
+plot(range(time), c(1,1), type = "n", log = "x",
+     ylim = range(log10(Ne_t), na.rm = TRUE),
      xlab = "Generations ago", ylab = expression(log[10]~N[e]),
-     main = expression("Daphnia – dormancy fit ("*beta*")"))
+     main = expression("Daphnia - dormancy fit ("*beta*")"))
+lines(time, log10(Ne_t), type = "s")
 ```
+The solid step‑function shows \( \log_{10}N_e(t) \) vs. generations (log x‑axis). Up‑steps suggest expansions; down‑steps indicate contractions/bottlenecks. Here demography is inferred **under constant \(beta\)**.
 
-For speed and clarity this tutorial runs on 6 haplotypes and a small
-genomic region. Using the full genome and more
-individuals will tighten the confidence in the demography. The solid line shows effective
-population size; the x‑axis is generations ago, on a log scale.
-
-# Key arguments
-
-| Argument | Purpose |
-|----------|---------|
-| `n` | hidden‑state count (time grid) |
-| `rho` | prior $\rho/\theta$ ( = $r/\mu$ ) |
-| `O` | segregating‑site matrix (list = multiple scaffolds) |
-| `SF`, `SB`, `Rho` | inference of selfing $\sigma$, germination $\beta$, recombination rate |
-| `BoxP`, `Boxs`, `BoxB`, `Boxr` | search bounds (population size, $\sigma$, $\beta$, $\rho$) |
-| `NC` | number of chromosomes / threads |
-| `LH_opt`, `FAST` | likelihood vs. Baum–Welch optimisation |
 ---
-SB = TRUE → infer β (germination)
-BoxB → search range for β
-SF = FALSE → keep σ fixed (no selfing in this analysis)
----
+
+**In this tutorial we set:** `SB = TRUE` (estimate \(beta\)), `BoxB = c(0.3, 0.99)` (allowed range for \(beta\)); `SF = FALSE` (no selfing), `Rho = FALSE` (fix recombination to the prior).
 
 **When to use `LH_opt = TRUE`?**  
-If $\rho/\theta > 1$ or the Baum–Welch iterations converge poorly,  
-enabling `LH_opt = TRUE` triggers a direct likelihood‑maximisation step
-afterwards, which often stabilises the final estimates.
+If \(\rho/\theta > 1\) or Baum–Welch converges poorly, enabling `LH_opt = TRUE` adds a direct likelihood‑maximisation step that often stabilises the final estimates.
 
 ---
 
-# Returned values
+# eSMC2 parameter reference
 
-| Element | Description |
-|---------|-------------|
-| `LH` | final log‑likelihood |
-| `Tc` | coalescent time grid |
-| `Xi` | relative $N_e$ per state |
-| `sigma`, `beta`, `rho` | fitted life‑history parameters ($\sigma$, $\beta$, $\rho$) |
-| `N`, `M`, `q` | estimated HMM parameters |
+## Required inputs
+**`O`** — Segregating‑site data. Matrix (single scaffold) or **list of matrices** (multiple scaffolds).  
+Rows 1…M: haplotypes (0/1); row **M+1**: counts of confidently called sites between SNPs (MSMC spacing); row **M+2**: SNP **positions** (bp).  
+If `O` is a list, set **`NC = length(O)`**.
+
+**`NC`** — Number of chromosomes/scaffolds; must match `length(O)` when `O` is a list.
+
+**`rho`** — Prior ratio \(r/\mu\). Use species‑specific \(r\), \(\mu\); this prior shapes the HMM even when `Rho = FALSE`.
+
+---
+
+## Model controls
+**`n`** — Hidden‑state count (time bins). Typical **30–60**. More states ⇒ finer time resolution but more computation/variance.
+
+**`maxit`** — Max iterations of the Baum–Welch algorithm.
+
+**`SB`, `SF`, `Rho`** — Choose what to estimate.  
+
+- `SB = TRUE`: infer **germination** \(beta\) (constant in this tutorial).  
+- `SF = TRUE`: infer **selfing** \(sigma\).  
+- `Rho = TRUE`: infer **recombination** history (scaled \(\rho\)).  
+Avoid turning on multiple at once unless you have strong priors; parameters can partially trade off.
+
+**`pop`** — If `TRUE`, enforce **constant population size** (all bins share one \(N_e\)). Leave `FALSE` for stepwise \(N_e(t)\).
+
+**`pop_vect`** — Group HMM time bins into **time intervals** (*time bins*) that share one \(N_e\).  
+Supply a length‑`n` integer vector; bins with the **same integer** share the **same \(N_e\) parameter**.  
+Number of unique integers = number of intervals (ordered recent → ancient).  
+Example: `pop_vect <- rep(1:10, each = n/10)` creates **10 equal‑length intervals** (e.g., with `n = 40`, that’s 4 bins per interval).
+
+**`Big_Window`** — Coarser MSMC2‑style time grid (larger bins).  
+**`window_scaling = c(divide, shift)`** — Rescale/shift the time grid: new = old/`divide` + `shift`.
+
+---
+
+## Bounds and priors
+**`BoxB = c(low, high)`** — Bounds for **germination** \(beta\) (first value must be > 0). Choose conservative bounds if prior biology is uncertain.
+
+**`BoxP = c(up, down)`** — Base‑10 log bounds on fold‑change in \(N_e\) (relative size `Xi`). Example `c(3,3)` ⇒ \(10^3\) up/down allowed (regularises size swings).
+
+**`Boxs = c(low, high)`** — Bounds for **selfing** \(sigma\) (used only if `SF = TRUE`).
+
+**`Boxr = c(down, up)`** — Base‑10 log bounds on recombination around the prior (used only if `Rho = TRUE`). Keep tight when `Rho = FALSE` to avoid \(beta\)–\(\rho\) confounding.
+
+**`mu_b`** — Ratio of mutation rate **in the seed bank** vs **during sexual events** (per generation). Default `1` assumes equal rates; set < 1 if you expect reduced mutation accumulation during dormancy.
+
+**`sigma`, `beta`** — Initial values for \(sigma\) and \(beta\) (starting points for optimisation).
+
+**`Share_r`** — If `TRUE`, all scaffolds share the same recombination rate. Leave `TRUE` unless you have strong evidence and ample signal to separate them.
+
+**`rp = c(L1, L2)`** — Weights for **L1/L2 regularisation** on \(N_e(t)\): L1 encourages fewer jumps; L2 penalises sharp adjacent changes. Default `c(0,0)` = no extra penalty.
+
+**`position_removed`** — Mask problematic regions: list of length `NC`; each entry contains `c(start, end)` intervals (bp) to exclude.
+
+---
+
+## Optimisation switches
+**`BW`** — Use the full Baum–Welch each iteration (more accurate; slower).  
+**`LH_opt`** — Maximise likelihood with the forward algorithm (useful when \(\rho/\theta > 1\) or BW stalls).  
+**`FAST`** — `TRUE` for a speedy BW‑based prior search; `FALSE` relies more on likelihood (slower).
+
+---
+
+# Returned values (and units)
+
+- **`LH`** — Final (max) log‑likelihood.  
+- **`Tc`** — Time grid in **coalescent units** of **\(2N_e\) generations**.  
+- **`Xi`** — Relative population size per bin. Absolute \(N_e(t)\) is obtained via `mu`.  
+- **`mu`** — Scaled mutation rate per bp per \(2N_e\): \(\widehat\theta = 2N_e \mu_{\text{input}}\).  
+- **`rho`** — Scaled recombination rate per bp per \(2N_e\) (if `Rho = TRUE`).  
+- **`beta`** — Germination rate \(beta\) (scalar for constant‑beta fits).  
+- **`sigma`** — Selfing rate \(sigma\) (if `SF = TRUE`).  
+- **`L`** — Total analysed sequence length (bp).  
+- **`N`**, **`M`**, **`q`** — HMM transition matrix, emission matrix, initial state distribution.
+
+### Converting to absolute units (recap)
+
+```r
+Ne2   <- mean(results$mu / mu)  # estimates 2Ne
+t_gen <- results$Tc * Ne2       # generations ago (Tc in units of 2Ne)
+Ne_t  <- results$Xi * 0.5 * Ne2 # absolute Ne(t) for diploids
+```
+Times are in **generations**; map to **years** using your species’ generation time (and clonal/sexual schedule).
 
 ---
 
 # References
 
-* Sellinger T. et al. (2020) Inference of past demography, dormancy and self-fertilization rates from whole genome sequence data – *PLOS Genetics*  
+* Sellinger T. et al. (2020) Inference of past demography, dormancy and self‑fertilization rates from whole genome sequence data – *PLOS Genetics*
