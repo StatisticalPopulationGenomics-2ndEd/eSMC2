@@ -34,3 +34,27 @@ Open `transition_to_selfing_tutorial.html` and scroll to:
 
 1. **“Run teSMC”** — shows the exact call for a **one-transition** model estimating σ.  
 2. **“Plot … over time”** — side-by-side trajectories of `log10 Ne(t)` and `σ(t)`.
+
+---
+
+## Adapting to your data
+
+In the Rmd, adjust:
+
+- `M` (number of haplotypes), `NC` (chromosomes/scaffolds),
+- `mu` and `r` (per-generation, per-bp; use species-specific estimates),
+- `data_path` and `input_file`.
+
+For a one-transition σ model, the template uses:
+
+```r
+model   = "One transition"
+estimate= "SF"
+Boxs    = list(list(c(0.5, 0.99), c(0.00, 0.10)))  # current vs ancestral σ bounds
+Boxr    = list(c(1, 1))                            # keep r/mu near prior to avoid σ–ρ confounding
+Big_Window = TRUE                                   # MSMC2-style time windows
+```
+
+## Citation
+
+Struett et al. (2023) eLife: “Joint inference of evolutionary transitions to self-fertilization and demographic history using whole-genome sequences.”
