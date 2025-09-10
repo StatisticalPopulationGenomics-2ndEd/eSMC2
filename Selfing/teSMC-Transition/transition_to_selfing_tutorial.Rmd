@@ -50,19 +50,22 @@ teSMC(
 
 ## Required inputs
 
-**`O`** — Segregating-site data.  
+**`O`** — Segregating-site data.
+
 - A matrix (single scaffold) or a **list of matrices** (multiple scaffolds/chr).  
 - Rows 1…M: haplotypes (0/1).  
 - Row **M+1**: counts of confidently called sites **between** successive SNPs (the MSMC “multihetsep” spacing line).  
 - Row **M+2**: physical **positions** of SNPs.  
 - All matrices must be consistent (same conventions; positions strictly increasing within a scaffold).
 
-**`NC`** — Number of scaffolds/chromosomes.  
+**`NC`** — Number of scaffolds/chromosomes. 
+
 - If `O` is a list, **`NC` must equal `length(O)`**.
 
-**`rho`** — Prior ratio \(r/\mu\).  
+**`rho`** — Prior ratio \(r/\mu\). 
+
 - Use species-specific \(r\) and \(\mu\) if known (e.g. \(r/\mu \approx 3.5\text{e-}8 / 7\text{e-}9 \approx 5\)).  
-- Even when you estimate σ (`estimate="SF"`), this prior still shapes the HMM; keep `Boxr` tight unless you explicitly want \(r\) to move.
+- Even when you estimate sigma (`estimate="SF"`), this prior still shapes the HMM; keep `Boxr` tight unless you explicitly want \(r\) to move.
 
 ---
 
@@ -71,7 +74,7 @@ This analysis processes data for a single chromosome using the `eSMC2` package i
 > **About the selfing-rate parameter \(\sigma\)**  
 > \(\sigma = 0\): 100 % outcrossing (no selfing)  
 > \(\sigma = 1\): obligate self-fertilisation (no outcrossing)  
-> teSMC allows \(\sigma\) to change between epochs, so vertical jumps in the \(\sigma(t)\) curve mark evolutionary transitions between predominantly out-crossing and predominantly selfing mating systems.
+> teSMC allows \(\sigma\) to change between time intervals, so vertical jumps in the \(\sigma(t)\) curve mark evolutionary transitions between predominantly out-crossing and predominantly selfing mating systems.
 
 # Load Libraries
 
@@ -206,7 +209,7 @@ legend(
 - Y-axis = log10 Ne.  
 
 Up-steps = expansions; down-steps = bottlenecks.  
-Accounted for high contemporary selfing (σ ≈ 0.86).
+Accounted for high contemporary selfing (sigma ≈ 0.86).
 
 
 ```{r}
@@ -241,41 +244,46 @@ legend(
 )
 ```
 
-**Reading σ plot**:  
-sigma=1 → full selfing; sigma=0 → full outcrossing.  
+**Reading sigma plot**:  
+sigma=1 --> full selfing; sigma=0 --> full outcrossing.  
 Drop from ≈0.86 to ≈0.03 shows a transition.
 
 
 
-## Full explanation of each input within `teSMC()`:
+# Full explanation of each input parameter within `teSMC()`:
 
 **`estimate`** — What time-varying process to infer
+
 - `"ER"`: recombination rate trajectory (rho) with demography.  
-- `"SF"`: **selfing rate** trajectory (sigma) with demography (this is what you’re doing).  
+- `"SF"`: **selfing rate** trajectory (sigma) with demography
 - `"SB"`: **germination/seed-bank** trajectory (beta) with demography.
 
 **`model`** — How time-variation is parameterised
+
 - `"Constant"`: parameter is constant through time.  
 - `"Given Transition"`: **one transition time**, but **current and ancestral levels are given** (fixed values you provide via `Boxr`/`Boxs`/`BoxB`; see below).  
 - `"One transition"`: infer **current level**, **ancestral level**, **and** **transition time** from bounds you provide.  
 - `"Free"`: free stepwise variation across the HMM time grid (no structural prior).
 
-> Tip: For selfing studies, `"One transition"` with `estimate="SF"` is the usual go-to to detect a single shift in sigma, while `"Free"` is helpful for exploratory checks.
+> Tip: For selfing studies, `"One transition"` with `estimate="SF"` is the usual go-to to detect a single transition in sigma, while `"Free"` is helpful for exploratory checks.
 
 **`n`** — Number of hidden states (HMM time windows)  
+
 - Typical: **30–60**. More states = finer resolution but more computation and risk of overfitting.
 
 **`maxit`** — Max iterations of the Baum–Welch (EM) fitting.
 
 **`Constant_Pop`** — If `TRUE`, enforces constant `Xi` (relative Ne) over time.
 
-**`pop_vect`** — Group time windows to **share** a single population-size parameter.  
-- Length-`n` vector of integers; identical integers = same Ne parameter.  
-- Example: `pop_vect = rep(1:10, each = n/10)` gives 10 epochs.
+**`pop_vect`** — Group HMM time windows into **time intervals** (*time bins*) that share one Ne.
+
+- Supply a length-`n` integer vector; windows with the **same integer** are tied to the **same Ne parameter** (same interval/bin).
+- The **number of unique integers = number of intervals**; ordered from **recent --> ancient** along the time grid.
+- Example: `pop_vect <- rep(1:10, each = n/10)` creates **10 equal-length time intervals** (e.g., with `n = 40`, that’s 4 windows per interval).
 
 ---
 
-## Priors and bounds (the “Box*” knobs)
+## Priors and bounds
 
 These control the **allowed range** for each time-varying parameter and are interpreted **differently depending on `model`**.
 
@@ -289,29 +297,29 @@ These control the **allowed range** for each time-varying parameter and are inte
 All three use **lists** whose **length equals the number of time-variable parameters under the chosen `model`**:
 
 - **If `model = "Constant"`**: a single element list with **a 2-vector of bounds**.  
-  - Example: `Boxs = list(c(0, 0.99))` ⇒ σ can vary in \([0, 0.99]\) but is constant through time.
+  - Example: `Boxs = list(c(0, 0.99))` ⇒ sigma can vary in \([0, 0.99]\) but is constant through time.
 
 - **If `model = "Given Transition"`**: a single element list with a **2-vector of fixed values** (current, ancestral).  
-  - Example: `Boxs = list(c(0.99, 0.00))` ⇒ current σ = 0.99, ancestral σ = 0 (fixed); **only the transition time is inferred**.
+  - Example: `Boxs = list(c(0.99, 0.00))` ⇒ current sigma = 0.99, ancestral sigma = 0 (fixed); **only the transition time is inferred**.
 
 - **If `model = "One transition"`**: a single element list whose content is **a list of two 2-vectors of bounds**: **current bounds**, **ancestral bounds**.  
   - Example:  
     ```r
     Boxs = list(list(
-      c(0.5, 0.99),  # bounds for current σ
-      c(0.00, 0.10)  # bounds for ancestral σ
+      c(0.5, 0.99),  # bounds for current sigma
+      c(0.00, 0.10)  # bounds for ancestral sigma
     ))
     ```
-  - teSMC infers current σ within the first range, ancestral σ within the second, plus a transition time.
+  - teSMC infers current sigma within the first range, ancestral sigma within the second, plus a transition time.
 
 - **If `model = "Free"`**: a single element list with **one 2-vector of bounds** used for all time windows.  
   - Example: `Boxs = list(c(0, 0.99))`.
 
 The same pattern applies to:
 - **`Boxr`** (for recombination \(r/\mu\) when `estimate="ER"`),  
-- **`BoxB`** (for germination β when `estimate="SB"`).
+- **`BoxB`** (for germination beta when `estimate="SB"`).
 
-> **Crucial gotcha:** For `estimate="SF"` (your case), you usually want **recombination to stay near the input `rho`**. Set `Boxr = list(c(1,1))` to **keep \(r/\mu\) fixed**. If you let `Boxr` wide, σ and ρ can trade off and become weakly identifiable.
+> **Crucial point:** For `estimate="SF"`, you usually want **recombination to stay near the input `rho`**. Set `Boxr = list(c(1,1))` to **keep \(r/\mu\) fixed**. If you let `Boxr` wide, sigma and rho can trade off and become weakly identifiable.
 
 ---
 
@@ -324,8 +332,8 @@ The same pattern applies to:
 - `3`: more weight on **ancient** time.  
 - `4`: more weight on **recent** time.
 
-**`window_scaling = c(divide, shift)`**  
-- Scales and shifts the time grid: new grid = old grid / `divide` + `shift`.  
+**`window_scaling = c(divide, transition)`**  
+- Scales and transitions the time grid: new grid = old grid / `divide` + `transition`.  
 - Use to nudge resolution toward periods of interest.
 
 ---
@@ -389,8 +397,8 @@ results <- teSMC(
   estimate = "SF",
   Constant_Pop = FALSE,
   BoxP = c(3, 3),                  # allow ±10^3 demographic swings
-  Boxs = list(list(c(0.5, 0.99),   # current σ bounds
-                   c(0.00, 0.10))),# ancestral σ bounds
+  Boxs = list(list(c(0.5, 0.99),   # current sigma bounds
+                   c(0.00, 0.10))),# ancestral sigma bounds
   Boxr = list(c(1, 1)),            # keep recomb fixed near prior
   NC = NC,
   Big_Window = TRUE
@@ -420,7 +428,7 @@ results <- teSMC(
   O = Os_trim,
   model = "Given Transition",
   estimate = "SF",
-  Boxs = list(c(0.90, 0.00)),   # current σ = 0.90, ancestral σ = 0.00 (fixed)
+  Boxs = list(c(0.90, 0.00)),   # current sigma = 0.90, ancestral sigma = 0.00 (fixed)
   Boxr = list(c(1, 1)),
   BoxP = c(3, 3),
   NC = NC
@@ -449,8 +457,8 @@ results <- teSMC(
   O = Os_trim,
   model = "One transition",
   estimate = "SB",
-  BoxB = list(list(c(0.05, 1),  # current β bounds
-                   c(0.05, 1))),# ancestral β bounds
+  BoxB = list(list(c(0.05, 1),  # current beta bounds
+                   c(0.05, 1))),# ancestral beta bounds
   mu_b = 1,
   Boxr = list(c(1, 1)),
   BoxP = c(3, 3),
@@ -462,7 +470,7 @@ results <- teSMC(
 
 ## Practical tips
 
-- **Tight `Boxr` when estimating σ.** If \(r/\mu\) drifts, the HMM can explain tract lengths via ρ instead of σ. Keep `Boxr = list(c(1,1))` unless you *want* to co-estimate ER.
+- **Tight `Boxr` when estimating sigma.** If \(r/\mu\) drifts, the HMM can explain tract lengths via rho instead of sigma. Keep `Boxr = list(c(1,1))` unless you *want* to co-estimate ER.
 - **`NC` must match `O`.** If `O` is a list of 3 matrices, set `NC = 3`.  
 - **Mask problematic regions** with `position_removed` rather than deleting rows from `O`.
 - **Don’t overspecify `n`.** More states can look nicer but often add noise; start with ~40 and adapt.
@@ -483,10 +491,10 @@ plot(c(min(t_gen), max(t_gen)), c(1,1), log = "x", ylim = range(log10(Ne_t), na.
      type = "n", xlab = "Generations ago", ylab = "log10 Ne", main = "Demography")
 lines(t_gen, log10(Ne_t), type = "s")
 
-# σ(t) if estimated
+# sigma(t) if estimated
 if (!is.null(results$sigma)) {
   plot(c(min(t_gen), max(t_gen)), c(0,1), log = "x", type = "n",
-       xlab = "Generations ago", ylab = "Selfing rate σ", main = "Selfing history")
+       xlab = "Generations ago", ylab = "Selfing rate sigma", main = "Selfing history")
   lines(t_gen, results$sigma, type = "s")
 }
 ```
