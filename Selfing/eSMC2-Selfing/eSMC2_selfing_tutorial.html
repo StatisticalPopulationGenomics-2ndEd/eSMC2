@@ -11,7 +11,7 @@
 
 <meta name="author" content="Popgen lab ‒ TUM" />
 
-<meta name="date" content="2025-08-07" />
+<meta name="date" content="2025-09-10" />
 
 <title>Constant‑Selfing Demography with eSMC2</title>
 
@@ -1481,7 +1481,7 @@ border-radius: 0px;
 
 <h1 class="title toc-ignore">Constant‑Selfing Demography with eSMC2</h1>
 <h4 class="author">Popgen lab ‒ TUM</h4>
-<h4 class="date">2025-08-07</h4>
+<h4 class="date">2025-09-10</h4>
 
 </div>
 
@@ -1495,7 +1495,7 @@ border-radius: 0px;
 <li>a step-wise effective population-size trajectory <span class="math inline">\(N_{e}(t)\)</span></li>
 </ul>
 <p>from phased whole-genome data with eSMC2 (Sellinger et al. 2020). A
-tiny <em>Arabidopsis thalina</em> data set of the CEU population is
+tiny <em>Arabidopsis thaliana</em> data set of the CEU population is
 bundled so the run finishes in 5-10 min on a laptop.</p>
 </div>
 <div id="input-parameters" class="section level1">
@@ -1577,104 +1577,227 @@ curve represents changes in census size <em>after</em> accounting for
 the mating system. Solid horizontal segments are periods where <span class="math inline">\(N_{e}\)</span> is inferred to have remained
 roughly constant, while vertical jumps mark the model’s break-points
 between epochs.</p>
-</div>
-<div id="key-arguments" class="section level1">
-<h1>Key arguments</h1>
-<table>
-<colgroup>
-<col width="52%" />
-<col width="47%" />
-</colgroup>
-<thead>
-<tr class="header">
-<th>Argument</th>
-<th>Purpose</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td><code>n</code></td>
-<td>hidden‑state count (time grid)</td>
-</tr>
-<tr class="even">
-<td><code>rho</code></td>
-<td>prior <span class="math inline">\(\rho/\theta\)</span> ( = <span class="math inline">\(r/\mu\)</span> )</td>
-</tr>
-<tr class="odd">
-<td><code>O</code></td>
-<td>segregating‑site matrix (list = multiple scaffolds)</td>
-</tr>
-<tr class="even">
-<td><code>SF</code>, <code>SB</code>, <code>Rho</code></td>
-<td>inference of selfing <span class="math inline">\(\sigma\)</span>,
-germination <span class="math inline">\(\beta\)</span>, recombination
-rate</td>
-</tr>
-<tr class="odd">
-<td><code>BoxP</code>, <code>Boxs</code>, <code>BoxB</code>, <code>Boxr</code></td>
-<td>search bounds (population size, <span class="math inline">\(\sigma\)</span>, <span class="math inline">\(\beta\)</span>, <span class="math inline">\(\rho\)</span>)</td>
-</tr>
-<tr class="even">
-<td><code>NC</code></td>
-<td>number of chromosomes / threads</td>
-</tr>
-<tr class="odd">
-<td><code>LH_opt</code>, <code>FAST</code></td>
-<td>likelihood vs. Baum–Welch optimisation</td>
-</tr>
-</tbody>
-</table>
-<p><strong>When to use <code>LH_opt = TRUE</code>?</strong><br />
-If <span class="math inline">\(\rho/\theta &gt; 1\)</span> or the
-Baum–Welch iterations converge poorly,<br />
-enabling <code>LH_opt = TRUE</code> triggers a direct
-likelihood‑maximisation step afterwards, which often stabilises the
-final estimates.</p>
 <hr />
+<p><strong>When to use <code>LH_opt = TRUE</code>?</strong><br />
+If <span class="math inline">\(\rho/\theta &gt; 1\)</span> or Baum–Welch
+converges poorly, enabling <code>LH_opt = TRUE</code> adds a direct
+likelihood‑maximisation step that often stabilises the final
+estimates.</p>
+<hr />
+</div>
+<div id="esmc2-parameter-reference-detailed" class="section level1">
+<h1>eSMC2 parameter reference (detailed)</h1>
+<div id="required-inputs" class="section level2">
+<h2>Required inputs</h2>
+<p><strong><code>O</code></strong> — Segregating‑site data.</p>
+<ul>
+<li>Matrix (single scaffold) or <strong>list of matrices</strong>
+(multiple scaffolds).<br />
+</li>
+<li>Rows 1…M: haplotypes (0/1). Row <strong>M+1</strong>: counts of
+called sites <strong>between</strong> consecutive SNPs (MSMC-style
+spacing). Row <strong>M+2</strong>: <strong>positions</strong>
+(bp).<br />
+</li>
+<li>If <code>O</code> is a list, <strong><code>NC</code> must equal
+<code>length(O)</code></strong>.</li>
+</ul>
+<p><strong><code>NC</code></strong> — Number of
+chromosomes/scaffolds.</p>
+<ul>
+<li>Must match <code>length(O)</code> when <code>O</code> is a
+list.</li>
+</ul>
+<p><strong><code>rho</code></strong> — Prior ratio <span class="math inline">\(r/\mu\)</span>.</p>
+<ul>
+<li>Use species‑specific <span class="math inline">\(r\)</span> and
+<span class="math inline">\(\mu\)</span> if known; this prior shapes the
+HMM even when you do <strong>not</strong> estimate recombination
+(<code>Rho = FALSE</code>).</li>
+</ul>
+<hr />
+</div>
+<div id="model-controls" class="section level2">
+<h2>Model controls</h2>
+<p><strong><code>n</code></strong> — Hidden‑state count (HMM time bins).
+Typical range <strong>30–60</strong>. More states = finer time
+resolution but more computation and potential overfitting.</p>
+<p><strong><code>maxit</code></strong> — Maximum number of Baum–Welch
+iterations.</p>
+<p><strong><code>SF</code>, <code>SB</code>, <code>Rho</code></strong> —
+What to estimate:</p>
+<ul>
+<li><code>SF = TRUE</code>: infer <strong>selfing rate</strong> <span class="math inline">\(\sigma\)</span> (constant when using eSMC2 in this
+tutorial).<br />
+</li>
+<li><code>SB = TRUE</code>: infer <strong>germination/seed‑bank</strong>
+rate <span class="math inline">\(\beta\)</span>.<br />
+</li>
+<li><code>Rho = TRUE</code>: infer <strong>recombination</strong>
+history (scaled <span class="math inline">\(\rho\)</span>).<br />
+&gt; Avoid turning on multiple at once unless you have strong priors;
+parameters can be partially confounded.</li>
+</ul>
+<p><strong><code>pop</code></strong> — If <code>TRUE</code>, enforce
+<strong>constant population size</strong> (all time bins share one <span class="math inline">\(N_e\)</span>).</p>
+<ul>
+<li>Leave <code>FALSE</code> to allow a stepwise <span class="math inline">\(N_e(t)\)</span>.</li>
+</ul>
+<p><strong><code>pop_vect</code></strong> — Group HMM time bins into
+<strong>time intervals</strong> (<em>time bins</em>) that share one
+<span class="math inline">\(N_e\)</span>.</p>
+<ul>
+<li>Supply a length‑<code>n</code> integer vector; bins with the
+<strong>same integer</strong> are tied to the <strong>same <span class="math inline">\(N_e\)</span> parameter</strong>.<br />
+</li>
+<li>The <strong>number of unique integers</strong> equals the
+<strong>number of intervals</strong> (ordered recent → ancient).<br />
+</li>
+<li>Example: <code>pop_vect &lt;- rep(1:10, each = n/10)</code> creates
+<strong>10 equal‑length intervals</strong> (e.g., with
+<code>n = 40</code>, that’s 4 bins per interval).<br />
+</li>
+<li>Use this to reduce variance and regularise <span class="math inline">\(N_e(t)\)</span> without forcing a single constant
+size.</li>
+</ul>
+<p><strong><code>Big_Window</code></strong> — Choose a coarser
+MSMC2‑style time grid.</p>
+<ul>
+<li><code>TRUE</code> uses larger bins; numeric values may select
+predefined grids if configured in your install.</li>
+</ul>
+<p><strong><code>window_scaling = c(divide, shift)</code></strong> —
+Rescale and shift the time grid: new grid = old grid /
+<code>divide</code> + <code>shift</code>.</p>
+<hr />
+</div>
+<div id="bounds-and-priors" class="section level2">
+<h2>Bounds and priors</h2>
+<p><strong><code>BoxP = c(up, down)</code></strong> — Base‑10 log bounds
+on fold‑change in <span class="math inline">\(N_e\)</span> (relative
+size <code>Xi</code>).</p>
+<ul>
+<li>Example <code>c(3,3)</code> ⇒ <span class="math inline">\(10^3\)</span> up/down allowed; acts as a
+regulariser.</li>
+</ul>
+<p><strong><code>Boxs = c(low, high)</code></strong> — Bounds for
+selfing <span class="math inline">\(\sigma\)</span> (e.g.,
+<code>c(0.8, 0.99)</code> for high selfers).</p>
+<p><strong><code>BoxB = c(low, high)</code></strong> — Bounds for
+germination <span class="math inline">\(\beta\)</span> (first value must
+be &gt; 0).</p>
+<p><strong><code>Boxr = c(down, up)</code></strong> — Base‑10 log bounds
+on recombination rate around the prior.</p>
+<ul>
+<li>Example <code>c(1,1)</code> allows <span class="math inline">\(10^1\)</span> down or up; use <strong>tight
+bounds</strong> (e.g., <code>c(0,0)</code> or <code>c(0.1,0.1)</code>)
+if you are <strong>not</strong> estimating recombination to avoid σ–ρ
+trade‑offs.</li>
+</ul>
+<p><strong><code>mu_b</code></strong> — Ratio of mutation rate
+<strong>in seed bank</strong> vs <strong>during sexual events</strong>
+(per generation). Typically <code>1</code>.</p>
+<p><strong><code>sigma</code>, <code>beta</code></strong> — Initial
+values for <span class="math inline">\(\sigma\)</span> and <span class="math inline">\(\beta\)</span> (starting points for
+optimisation).</p>
+<p><strong><code>Share_r</code></strong> — If <code>TRUE</code>, all
+scaffolds share the <strong>same recombination rate</strong>.</p>
+<ul>
+<li>Keep <code>TRUE</code> unless you have evidence for large
+between‑scaffold differences <em>and</em> sufficient signal to estimate
+them separately.</li>
+</ul>
+<p><strong><code>rp = c(L1, L2)</code></strong> — Weights for
+<strong>L1/L2 regularisation</strong> penalties on <span class="math inline">\(N_e(t)\)</span>:</p>
+<ul>
+<li><strong>L1</strong> encourages <strong>fewer jumps</strong>
+(piecewise‑constant with fewer steps).<br />
+</li>
+<li><strong>L2</strong> encourages <strong>smoothness</strong>
+(penalises large adjacent differences).<br />
+</li>
+<li>Default <code>c(0,0)</code> means no extra penalty; increase gently
+to stabilise noisy fits.</li>
+</ul>
+<p><strong><code>position_removed</code></strong> — Mask problematic
+regions.</p>
+<ul>
+<li>List of length <code>NC</code>; each element is a list or 2‑col
+matrix of <code>c(start, end)</code> intervals (bp) to exclude from
+likelihood.</li>
+</ul>
+<hr />
+</div>
+<div id="optimisation-switches" class="section level2">
+<h2>Optimisation switches</h2>
+<p><strong><code>BW</code></strong> — Use the <strong>full</strong>
+Baum–Welch each iteration (more accurate; slower).</p>
+<p><strong><code>LH_opt</code></strong> — Maximise likelihood with the
+forward algorithm (either instead of, or after BW depending on your
+version).</p>
+<ul>
+<li>Helpful when <span class="math inline">\(\rho/\theta &gt; 1\)</span>
+or BW stalls.</li>
+</ul>
+<p><strong><code>FAST</code></strong> — If <code>TRUE</code>, use a
+quick Baum–Welch‑based search for priors; <code>FALSE</code> relies more
+on likelihood (slower).</p>
+<hr />
+</div>
 </div>
 <div id="returned-values" class="section level1">
 <h1>Returned values</h1>
-<table>
-<colgroup>
-<col width="40%" />
-<col width="59%" />
-</colgroup>
-<thead>
-<tr class="header">
-<th>Element</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td><code>LH</code></td>
-<td>final log‑likelihood</td>
-</tr>
-<tr class="even">
-<td><code>Tc</code></td>
-<td>coalescent time grid</td>
-</tr>
-<tr class="odd">
-<td><code>Xi</code></td>
-<td>relative <span class="math inline">\(N_e\)</span> per state</td>
-</tr>
-<tr class="even">
-<td><code>sigma</code>, <code>beta</code>, <code>rho</code></td>
-<td>fitted life‑history parameters (<span class="math inline">\(\sigma\)</span>, <span class="math inline">\(\beta\)</span>, <span class="math inline">\(\rho\)</span>)</td>
-</tr>
-<tr class="odd">
-<td><code>N</code>, <code>M</code>, <code>q</code></td>
-<td>estimated HMM parameters</td>
-</tr>
-</tbody>
-</table>
+<ul>
+<li><strong><code>LH</code></strong> — Final (max) log‑likelihood.<br />
+</li>
+<li><strong><code>Tc</code></strong> — Time grid in <strong>coalescent
+units</strong> of <strong><span class="math inline">\(2N_e\)</span>
+generations</strong>.<br />
+</li>
+<li><strong><code>Xi</code></strong> — Relative population size per bin
+(dimensionless). Absolute <span class="math inline">\(N_e(t)\)</span> is
+obtained via <code>mu</code>.<br />
+</li>
+<li><strong><code>mu</code></strong> — <strong>Scaled mutation
+rate</strong> per bp per <span class="math inline">\(2N_e\)</span>:
+<span class="math inline">\(\widehat\theta = 2N_e
+\mu_{\text{input}}\)</span>.<br />
+</li>
+<li><strong><code>rho</code></strong> — Scaled recombination rate per bp
+per <span class="math inline">\(2N_e\)</span> (if
+<code>Rho = TRUE</code>).<br />
+</li>
+<li><strong><code>sigma</code></strong> — Selfing rate <span class="math inline">\(\sigma\)</span> (scalar for constant‑σ
+fits).<br />
+</li>
+<li><strong><code>beta</code></strong> — Germination/seed‑bank rate (if
+<code>SB = TRUE</code>).<br />
+</li>
+<li><strong><code>L</code></strong> — Total analysed sequence length
+(bp).<br />
+</li>
+<li><strong><code>N</code></strong> — Estimated HMM
+<strong>transition</strong> matrix (n×n).<br />
+</li>
+<li><strong><code>M</code></strong> — Estimated HMM
+<strong>emission</strong> matrix.<br />
+</li>
+<li><strong><code>q</code></strong> — Estimated <strong>initial state
+distribution</strong>.</li>
+</ul>
+<div id="converting-to-absolute-units" class="section level3">
+<h3>Converting to absolute units</h3>
+<pre class="r"><code>Ne2   &lt;- mean(results$mu / mu)   # this estimates 2Ne
+t_gen &lt;- results$Tc * Ne2        # generations ago (Tc is in units of 2Ne)
+Ne_t  &lt;- results$Xi * 0.5 * Ne2  # absolute Ne(t) for diploids</code></pre>
 <hr />
+</div>
 </div>
 <div id="references" class="section level1">
 <h1>References</h1>
 <ul>
-<li>Sellinger T. et al. (2020) Inference of past demography, dormancy
-and self-fertilization rates from whole genome sequence data – <em>PLOS
+<li>Sellinger T. et al. (2020) Inference of past demography, dormancy
+and self‑fertilization rates from whole genome sequence data – <em>PLOS
 Genetics</em></li>
 </ul>
 </div>

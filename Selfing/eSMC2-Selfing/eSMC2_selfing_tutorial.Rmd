@@ -35,7 +35,7 @@ This walk-through shows how to infer
 - a step-wise effective population-size trajectory \(N_{e}(t)\)
 
 from phased whole-genome data with eSMC2 (Sellinger et al. 2020).
-A tiny *Arabidopsis thalina* data set of the CEU population is bundled so the run finishes in 5-10 min on a laptop.
+A tiny *Arabidopsis thaliana* data set of the CEU population is bundled so the run finishes in 5-10 min on a laptop.
 
 # Input & parameters
 ```{r}
@@ -115,37 +115,132 @@ changes in census size *after* accounting for the mating system.
 Solid horizontal segments are periods where \(N_{e}\) is inferred to have remained roughly constant,
 while vertical jumps mark the model’s break-points between epochs.
 
-# Key arguments
-
-| Argument | Purpose |
-|----------|---------|
-| `n` | hidden‑state count (time grid) |
-| `rho` | prior $\rho/\theta$ ( = $r/\mu$ ) |
-| `O` | segregating‑site matrix (list = multiple scaffolds) |
-| `SF`, `SB`, `Rho` | inference of selfing $\sigma$, germination $\beta$, recombination rate |
-| `BoxP`, `Boxs`, `BoxB`, `Boxr` | search bounds (population size, $\sigma$, $\beta$, $\rho$) |
-| `NC` | number of chromosomes / threads |
-| `LH_opt`, `FAST` | likelihood vs. Baum–Welch optimisation |
+---
 
 **When to use `LH_opt = TRUE`?**  
-If $\rho/\theta > 1$ or the Baum–Welch iterations converge poorly,  
-enabling `LH_opt = TRUE` triggers a direct likelihood‑maximisation step
-afterwards, which often stabilises the final estimates.
+If \(\rho/\theta > 1\) or Baum–Welch converges poorly, enabling `LH_opt = TRUE`
+adds a direct likelihood‑maximisation step that often stabilises the final estimates.
+
+---
+
+# eSMC2 parameter reference (detailed)
+
+## Required inputs
+**`O`** — Segregating‑site data. 
+
+- Matrix (single scaffold) or **list of matrices** (multiple scaffolds).  
+- Rows 1…M: haplotypes (0/1). Row **M+1**: counts of called sites **between** consecutive SNPs (MSMC-style spacing). Row **M+2**: **positions** (bp).  
+- If `O` is a list, **`NC` must equal `length(O)`**.
+
+**`NC`** — Number of chromosomes/scaffolds.
+
+- Must match `length(O)` when `O` is a list.
+
+**`rho`** — Prior ratio \(r/\mu\). 
+
+- Use species‑specific \(r\) and \(\mu\) if known; this prior shapes the HMM even when you do **not** estimate recombination (`Rho = FALSE`).
+
+---
+
+## Model controls
+**`n`** — Hidden‑state count (HMM time bins). Typical range **30–60**. More states = finer time resolution but more computation and potential overfitting.
+
+**`maxit`** — Maximum number of Baum–Welch iterations.
+
+**`SF`, `SB`, `Rho`** — What to estimate:
+
+- `SF = TRUE`: infer **selfing rate** \(\sigma\) (constant when using eSMC2 in this tutorial).  
+- `SB = TRUE`: infer **germination/seed‑bank** rate \(\beta\).  
+- `Rho = TRUE`: infer **recombination** history (scaled \(\rho\)).  
+> Avoid turning on multiple at once unless you have strong priors; parameters can be partially confounded.
+
+**`pop`** — If `TRUE`, enforce **constant population size** (all time bins share one \(N_e\)). 
+
+- Leave `FALSE` to allow a stepwise \(N_e(t)\).
+
+**`pop_vect`** — Group HMM time bins into **time intervals** (*time bins*) that share one \(N_e\).  
+
+- Supply a length‑`n` integer vector; bins with the **same integer** are tied to the **same \(N_e\) parameter**.  
+- The **number of unique integers** equals the **number of intervals** (ordered recent → ancient).  
+- Example: `pop_vect <- rep(1:10, each = n/10)` creates **10 equal‑length intervals** (e.g., with `n = 40`, that’s 4 bins per interval).  
+- Use this to reduce variance and regularise \(N_e(t)\) without forcing a single constant size.
+
+**`Big_Window`** — Choose a coarser MSMC2‑style time grid.  
+
+- `TRUE` uses larger bins; numeric values may select predefined grids if configured in your install.
+
+**`window_scaling = c(divide, shift)`** — Rescale and shift the time grid: new grid = old grid / `divide` + `shift`.
+
+---
+
+## Bounds and priors
+**`BoxP = c(up, down)`** — Base‑10 log bounds on fold‑change in \(N_e\) (relative size `Xi`).  
+
+- Example `c(3,3)` ⇒ \(10^3\) up/down allowed; acts as a regulariser.
+
+**`Boxs = c(low, high)`** — Bounds for selfing \(\sigma\) (e.g., `c(0.8, 0.99)` for high selfers).
+
+**`BoxB = c(low, high)`** — Bounds for germination \(\beta\) (first value must be > 0).
+
+**`Boxr = c(down, up)`** — Base‑10 log bounds on recombination rate around the prior.  
+
+- Example `c(1,1)` allows \(10^1\) down or up; use **tight bounds** (e.g., `c(0,0)` or `c(0.1,0.1)`) if you are **not** estimating recombination to avoid σ–ρ trade‑offs.
+
+**`mu_b`** — Ratio of mutation rate **in seed bank** vs **during sexual events** (per generation). Typically `1`.
+
+**`sigma`, `beta`** — Initial values for \(\sigma\) and \(\beta\) (starting points for optimisation).
+
+**`Share_r`** — If `TRUE`, all scaffolds share the **same recombination rate**. 
+
+- Keep `TRUE` unless you have evidence for large between‑scaffold differences *and* sufficient signal to estimate them separately.
+
+**`rp = c(L1, L2)`** — Weights for **L1/L2 regularisation** penalties on \(N_e(t)\): 
+
+- **L1** encourages **fewer jumps** (piecewise‑constant with fewer steps).  
+- **L2** encourages **smoothness** (penalises large adjacent differences).  
+- Default `c(0,0)` means no extra penalty; increase gently to stabilise noisy fits.
+
+**`position_removed`** — Mask problematic regions.  
+
+- List of length `NC`; each element is a list or 2‑col matrix of `c(start, end)` intervals (bp) to exclude from likelihood.
+
+---
+
+## Optimisation switches
+**`BW`** — Use the **full** Baum–Welch each iteration (more accurate; slower).
+
+**`LH_opt`** — Maximise likelihood with the forward algorithm (either instead of, or after BW depending on your version).
+
+- Helpful when \(\rho/\theta > 1\) or BW stalls.
+
+**`FAST`** — If `TRUE`, use a quick Baum–Welch‑based search for priors; `FALSE` relies more on likelihood (slower).
 
 ---
 
 # Returned values
 
-| Element | Description |
-|---------|-------------|
-| `LH` | final log‑likelihood |
-| `Tc` | coalescent time grid |
-| `Xi` | relative $N_e$ per state |
-| `sigma`, `beta`, `rho` | fitted life‑history parameters ($\sigma$, $\beta$, $\rho$) |
-| `N`, `M`, `q` | estimated HMM parameters |
+- **`LH`** — Final (max) log‑likelihood.  
+- **`Tc`** — Time grid in **coalescent units** of **\(2N_e\) generations**.  
+- **`Xi`** — Relative population size per bin (dimensionless). Absolute \(N_e(t)\) is obtained via `mu`.  
+- **`mu`** — **Scaled mutation rate** per bp per \(2N_e\): \(\widehat\theta = 2N_e \mu_{\text{input}}\).  
+- **`rho`** — Scaled recombination rate per bp per \(2N_e\) (if `Rho = TRUE`).  
+- **`sigma`** — Selfing rate \(\sigma\) (scalar for constant‑σ fits).  
+- **`beta`** — Germination/seed‑bank rate (if `SB = TRUE`).  
+- **`L`** — Total analysed sequence length (bp).  
+- **`N`** — Estimated HMM **transition** matrix (n×n).  
+- **`M`** — Estimated HMM **emission** matrix.  
+- **`q`** — Estimated **initial state distribution**.
+
+### Converting to absolute units
+
+```r
+Ne2   <- mean(results$mu / mu)   # this estimates 2Ne
+t_gen <- results$Tc * Ne2        # generations ago (Tc is in units of 2Ne)
+Ne_t  <- results$Xi * 0.5 * Ne2  # absolute Ne(t) for diploids
+```
 
 ---
 
 # References
 
-* Sellinger T. et al. (2020) Inference of past demography, dormancy and self-fertilization rates from whole genome sequence data – *PLOS Genetics*
+* Sellinger T. et al. (2020) Inference of past demography, dormancy and self‑fertilization rates from whole genome sequence data – *PLOS Genetics*
