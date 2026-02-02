@@ -20,8 +20,8 @@ Sequentially Markovian Coalescent” chapter (link<link to chapter>).
 1. **Clone the repo**
 
    ```bash
-   git clone https://gitlab.lrz.de/population_genetics/populationgenomicschapter.git
-   cd populationgenomicschapter
+   git clone https://github.com/StatisticalPopulationGenomics-2ndEd/eSMC2.git
+   cd eSMC2
    ```
 
 2. Open any `*.html` or `*.pdf` inside the tutorial folders for an
